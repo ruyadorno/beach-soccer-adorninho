@@ -12,7 +12,7 @@ const NONE: Scene = { attacking: false };
 describe('the joystick', () => {
   const land = (x: number, y: number): Thumb => {
     const t = new Thumb();
-    t.land(1, x, y, { x: 100, y: 100 }, 50);
+    t.land('1', x, y, { x: 100, y: 100 }, 50);
     return t;
   };
   it('answers from where the thumb lands, every way there is', () => {
@@ -25,17 +25,17 @@ describe('the joystick', () => {
   });
   it('takes the middle along past the rim, so that turning back is a short move', () => {
     const t = land(110, 100);
-    t.move(1, 250, 100);
+    t.move('1', 250, 100);
     expect(t.x).toBeCloseTo(1);
-    t.move(1, 180, 100);
+    t.move('1', 180, 100);
     expect(t.x).toBeCloseTo(-0.4);
   });
   it('hears only the finger that has it, and lets go with it', () => {
     const t = land(150, 100);
-    t.move(2, 50, 100);
-    t.lift(2);
+    t.move('2', 50, 100);
+    t.lift('2');
     expect(t.x).toBe(1);
-    t.lift(1);
+    t.lift('1');
     expect([t.x, t.y, t.on]).toEqual([0, 0, false]);
   });
 });
@@ -44,9 +44,9 @@ describe('whatever is in the player\'s hands', () => {
   it('listens to the last thing touched', () => {
     const [thumb, i, k] = [new Thumb(), new Intents(), new Keys()];
     const c = new Controls(thumb, i, k, () => []);
-    thumb.land(1, 140, 100, { x: 100, y: 100 }, 50);
+    thumb.land('1', 140, 100, { x: 100, y: 100 }, 50);
     expect(c.step(DT, BALL).mx).toBeCloseTo(0.8);
-    thumb.lift(1);
+    thumb.lift('1');
     k.press('ArrowLeft');
     expect(c.step(DT, BALL).mx).toBe(-1);
     expect(c.device).toBe('keys');

@@ -8,8 +8,8 @@ import { STICK } from '../tuning';
  * needs a short move of the thumb and not the whole way across the button.
  */
 export class Thumb {
-  /** Which finger has it. */
-  id?: number;
+  /** Which finger has it, by a name nothing else on the glass has. */
+  id?: string;
   /** Where the stick is pushed, from -1 to 1 each way, inside a circle. */
   x = 0;
   y = 0;
@@ -19,7 +19,7 @@ export class Thumb {
   private readonly listeners = new Set<() => void>();
 
   /** A finger comes down on it. `reach` is how far the stick goes, in the unit of the rest. */
-  land(id: number, x: number, y: number, middle: { x: number; y: number }, reach: number): void {
+  land(id: string, x: number, y: number, middle: { x: number; y: number }, reach: number): void {
     this.id = id;
     this.cx = middle.x;
     this.cy = middle.y;
@@ -27,7 +27,7 @@ export class Thumb {
     this.move(id, x, y);
   }
 
-  move(id: number, x: number, y: number): void {
+  move(id: string, x: number, y: number): void {
     if (id !== this.id) return;
     const dx = x - this.cx;
     const dy = y - this.cy;
@@ -42,7 +42,7 @@ export class Thumb {
     this.tell();
   }
 
-  lift(id: number): void {
+  lift(id: string): void {
     if (id === this.id) this.clear();
   }
 

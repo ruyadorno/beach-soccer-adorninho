@@ -441,6 +441,10 @@ button {
   box-shadow:
     calc(4 * var(--u)) calc(16 * var(--u)) calc(20 * var(--u)) rgba(0, 0, 0, 0.65),
     inset 0 calc(-5 * var(--u)) calc(8 * var(--u)) rgba(120, 170, 255, 0.25);
+  /* Let go, it springs back. */
+  transition: transform 110ms cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+#stick.down .knob {
   transition: transform 40ms ease-out;
 }
 /* At the rim he sprints, and the well lights up. */

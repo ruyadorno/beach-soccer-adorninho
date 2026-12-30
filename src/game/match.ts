@@ -33,6 +33,8 @@ const SWING: Readonly<Record<KickKind, { wait: number; from: number }>> = {
 };
 /** Higher than this nobody reaches it. */
 const TOO_HIGH = 64;
+/** Where the others are when he is alone: too far to matter. */
+const NOWHERE = -5000;
 /** How close two people can stand. */
 const APART = 17;
 
@@ -43,6 +45,8 @@ export interface MatchSetup {
   seconds?: number;
   /** Let the game play Adorninho as well. */
   auto?: boolean;
+  /** Adorninho and a ball, with nobody else, nothing on the sand and no clock. */
+  alone?: boolean;
 }
 
 /**
@@ -75,6 +79,7 @@ export class Match {
   charged?: { shot: Shot; by: Man; at: number };
   private readonly brains: Brain[];
   private readonly auto: boolean;
+  private readonly alone: boolean;
   private events: MatchEvent[] = [];
   private swinging?: { by: Man; act: Kick; kind: KickKind; in: number };
   /** The ball he has flicked up for himself, and what he means to do with it. */
@@ -93,8 +98,9 @@ export class Match {
     this.men = [new Man(a, 0, 0, 0, 1), new Man(b, 0, 0, 0, 1), new Man(c, 1, 0, 0, -1), new Man(d, 1, 0, 0, -1)];
     this.rng = seeded(setup.seed);
     this.powers = new Powers(this.rng);
-    this.left = setup.seconds ?? MATCH.seconds;
     this.auto = setup.auto ?? false;
+    this.alone = setup.alone ?? false;
+    this.left = this.alone ? Infinity : (setup.seconds ?? MATCH.seconds);
     this.brains = this.men.map((m) => new Brain(this, m));
     this.lineUp(0);
   }
@@ -163,6 +169,7 @@ export class Match {
       m.order = STILL;
       m.leave = m.wait = m.frozen = 0;
     }
+    if (this.alone) for (const m of this.men.slice(1)) m.x = NOWHERE;
     Object.assign(this.ball, newBall(mid, PITCH.mid));
     this.ball.net = undefined;
     this.owner = kicker;
@@ -187,7 +194,7 @@ export class Match {
     } else if (this.phase === 'play') {
       this.left = Math.max(0, this.left - dt);
       this.orders(dt, order);
-      this.find(dt);
+      if (!this.alone) this.find(dt);
       if (this.left === 0) this.timeUp();
     } else if (this.phase === 'goal') {
       for (const m of this.men) {
@@ -205,7 +212,7 @@ export class Match {
     this.lift(dt);
     this.swing(dt);
     const seen = this.ball;
-    for (const m of this.men) m.step(dt, this.owner === m, seen);
+    for (const m of this.alone ? [this.hero] : this.men) m.step(dt, this.owner === m, seen);
     this.keepApart();
     this.moveBall(dt);
     if (this.phase === 'play') {
@@ -245,6 +252,7 @@ export class Match {
 
   private orders(dt: number, order: Order): void {
     this.men.forEach((m, i) => {
+      if (this.alone && i > 0) return;
       m.order = i === 0 && !this.auto ? order : this.brains[i]!.think(dt);
       const act = m.order.act;
       // Under a ball he has flicked up he keeps his feet where they are.

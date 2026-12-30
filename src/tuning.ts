@@ -220,6 +220,9 @@ export const SAND = {
 /** The light around the things on the sand. */
 export const GLOW = { /** Sparkles a second. */ sparkles: 9, rays: 8, /** Seconds the banner stays when somebody picks one up. */ banner: 2 } as const;
 
+/** The title: he takes the ball up and down the pitch behind the menu. */
+export const STROLL = { /** Where he turns back, from each goal line. */ turn: 135, /** Rows he stays between, under the menu and out of the water. */ from: 172, to: 192, /** How far ahead of him the view looks, which keeps his face clear of the menu, and how fast it catches up. */ ahead: 122, swing: 2.5, ease: 2.2 } as const;
+
 /** How far past its edge a button still hears a finger, in design pixels of the frame. */
 export const TOUCH = { reach: { up: 20, side: 60, down: 60 } } as const;
 

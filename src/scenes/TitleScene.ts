@@ -3,8 +3,10 @@ import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { SAMBA } from '../audio/songs';
 import { SHOWN_ADDRESS, VIEW } from '../config';
-import { Man } from '../game/man';
-import { ADORNINHO, boardFor } from '../game/squads';
+import { Match } from '../game/match';
+import { clamp } from '../game/rng';
+import { ADORNINHO, BIA, JAMANTA, TRANCA, boardFor } from '../game/squads';
+import { Stroll } from '../game/stroll';
 import { freshMenu, readMenu } from '../input/menu';
 import { STR } from '../strings';
 import { hud } from '../ui/hud';
@@ -13,18 +15,25 @@ import { Arena, DEPTH, lean } from '../views/arena';
 import { PAGES, howTo } from '../views/howTo';
 import { Figure, type Sheets } from '../views/people';
 import { INK, Layer } from '../views/ui';
-import { MATCH, PITCH } from '../tuning';
+import { MATCH, PITCH, STROLL } from '../tuning';
 
 const ITEMS = ['play', 'controls'] as const;
 const TOP = 104;
 const LINE = 16;
+const STEP = 1 / 120;
 
-/** The title: the logo over the beach, Adorninho running along it with the ball, and the menu. */
+/** The title: the logo over the beach, Adorninho taking the ball up and down it, and the menu. */
 export class TitleScene extends Phaser.Scene {
   private arena!: Arena;
-  private hero!: Man;
+  private match!: Match;
+  private stroll!: Stroll;
+  private rest = 0;
+  private cam = 0;
+  /** Which way the view looks, from -1 to 1: it swings round after he turns. */
+  private look = 1;
   private figure!: Figure;
   private ball!: Phaser.GameObjects.Sprite;
+  private ballShadow!: Phaser.GameObjects.Image;
   private labels: Phaser.GameObjects.BitmapText[] = [];
   private cursor!: Phaser.GameObjects.BitmapText;
   private menu!: Layer;
@@ -43,10 +52,14 @@ export class TitleScene extends Phaser.Scene {
     this.selected = 0;
     this.how = undefined;
     this.arena = new Arena(this, boardFor(Math.floor(Date.now() / 60000)));
-    this.hero = new Man(ADORNINHO, 0, 40, 184, 1);
-    this.hero.order = { mx: 1, my: 0, sprint: true, shield: false, bend: 0 };
+    this.match = new Match({ people: [ADORNINHO, TRANCA, BIA, JAMANTA], seed: Date.now() >>> 0, alone: true });
+    this.stroll = new Stroll(this.match);
+    this.rest = 0;
+    this.look = this.match.hero.face;
+    this.cam = this.aim();
     this.figure = new Figure(this, this.cache.json.get('people') as Sheets, 'adorninho');
-    this.ball = this.add.sprite(0, 0, 'ball', 0).setOrigin(0.5, 11 / 12).setDepth(DEPTH.play + 185);
+    this.ball = this.add.sprite(0, 0, 'ball', 0).setOrigin(0.5, 11 / 12);
+    this.ballShadow = this.add.image(0, 0, 'shadow-11').setAlpha(0.45).setDepth(DEPTH.shadows);
 
     this.menu = new Layer(this);
     this.menu.shade(0.4);
@@ -70,12 +83,7 @@ export class TitleScene extends Phaser.Scene {
     const dt = Math.min(0.05, deltaMs / 1000);
     music.play(SAMBA);
     this.t += dt;
-    if (this.hero.x > PITCH.length) this.hero.x = 0;
-    this.hero.step(dt, true);
-    this.arena.update(this.hero.x - 40, this.t, false);
-    this.figure.man(this.hero, this.arena.cam);
-    const hop = Math.abs(Math.sin(this.t * 5.6));
-    this.ball.setPosition(this.hero.x + 17 + hop * 4 - this.arena.cam + lean(185), 185 - hop * 7).setFrame(Math.floor(this.t * 9) % 8);
+    this.run(dt);
     this.cursor.alpha = Math.floor(this.t * 4) % 2 === 0 ? 1 : 0.5;
 
     const { step, ok } = readMenu();
@@ -96,6 +104,27 @@ export class TitleScene extends Phaser.Scene {
       this.page = 0;
       this.how = howTo(this, 0);
     }
+  }
+
+  /** Where the view wants to be: on him, looking a little ahead. */
+  private aim(): number {
+    const { hero } = this.match;
+    return clamp(hero.x + STROLL.ahead * this.look - VIEW / 2, -70, PITCH.length + 70 - VIEW);
+  }
+
+  /** Behind the menu he plays by the same rules as in a match, so the ball and the turns are the real ones. */
+  private run(dt: number): void {
+    const m = this.match;
+    for (this.rest += dt; this.rest >= STEP; this.rest -= STEP) m.step(STEP, this.stroll.order());
+    m.take();
+    this.look += (m.hero.face - this.look) * (1 - Math.exp(-STROLL.swing * dt));
+    this.cam += (this.aim() - this.cam) * (1 - Math.exp(-STROLL.ease * dt));
+    this.arena.update(this.cam, this.t, false);
+    this.figure.man(m.hero, this.cam);
+    const b = m.ball;
+    const x = b.x - this.cam + lean(b.y);
+    this.ball.setPosition(x, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6).setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8);
+    this.ballShadow.setPosition(x, b.y + 1);
   }
 
   private turnPage(): void {

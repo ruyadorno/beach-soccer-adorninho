@@ -43,7 +43,7 @@ export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, a
   // Only a touch that began on the row, or on the bare leather of the frame, is for the buttons:
   // one that began on the view, a display or the sound, pause and options buttons never is.
   const forButtons = (target: EventTarget | null): boolean => target === root || (target instanceof Node && actions.contains(target));
-  const land = (id: number, x: number, y: number): void => {
+  const land = (id: string, x: number, y: number): void => {
     const r = stick.getBoundingClientRect();
     thumb.land(id, x, y, { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }, STICK.reach * unit());
   };
@@ -54,6 +54,8 @@ export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, a
   // right by the very next touch.
   const touchEvents = 'ontouchstart' in window;
   const fingers = new Fingers(intents, 'touch');
+  // By name and not by number: on an iPhone the number of a finger can be below nought.
+  const touchName = (id: number): string => `touch:${id}`;
   /** Every finger that is down, and whether it steers. */
   let steering = new Map<number, boolean>();
   const readTouches = (e: TouchEvent): void => {
@@ -67,11 +69,13 @@ export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, a
       const steers = known ?? spot === 'stick';
       now.set(id, steers);
       if (!steers) down.push([id, spot as Intent | undefined]);
-      else if (known) thumb.move(id, t.clientX, t.clientY);
-      else land(id, t.clientX, t.clientY);
+      else if (known) thumb.move(touchName(id), t.clientX, t.clientY);
+      else land(touchName(id), t.clientX, t.clientY);
     }
     steering = now;
-    if (thumb.id !== undefined && !now.has(thumb.id) && thumb.id >= 0) thumb.clear();
+    // Whoever steered is not on the glass any more: the stick goes back to the middle.
+    const ids = new Set([...now.keys()].map(touchName));
+    if (thumb.id?.startsWith('touch:') && !ids.has(thumb.id)) thumb.clear();
     fingers.sync(down);
   };
   if (touchEvents) {
@@ -81,33 +85,45 @@ export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, a
   }
 
   // The mouse, a pen, and touch where the browser has no touch events. A pointer that went down
-  // on the button row or the leather is followed until it lifts, wherever it goes. On the
-  // joystick a pointer goes by a number below nought, which no finger of a touch event has.
+  // on the button row or the leather is followed until it lifts, wherever it goes.
   const pointers = new Fingers(intents, 'pointer');
   const tracked = new Set<number>();
-  const mine = (e: PointerEvent): number => -1 - e.pointerId;
+  const mine = (e: PointerEvent): string => `pointer:${e.pointerId}`;
+  /** The finger on the joystick as the pointer events know it: a second witness of its lifting, for a phone that loses the first. */
+  let steerer: number | undefined;
   const byTouchEvents = (e: PointerEvent): boolean => touchEvents && e.pointerType === 'touch';
   root.addEventListener('pointerdown', (e) => {
     if (!forButtons(e.target)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const spot = spotAt(e.clientX, e.clientY, true);
     if (spot || e.target !== root) e.preventDefault();
+    if (spot === 'stick') steerer = e.pointerId;
     if (byTouchEvents(e)) return;
-    if (spot === 'stick') return land(mine(e), e.clientX, e.clientY);
+    if (spot === 'stick') {
+      // Let go outside the window, or outside the page this one is embedded in, still counts.
+      stick.setPointerCapture(e.pointerId);
+      return land(mine(e), e.clientX, e.clientY);
+    }
     tracked.add(e.pointerId);
     pointers.at(e.pointerId, spot);
   });
-  window.addEventListener('pointermove', (e) => {
-    thumb.move(mine(e), e.clientX, e.clientY);
-    if (tracked.has(e.pointerId)) pointers.at(e.pointerId, spotAt(e.clientX, e.clientY, false) as Intent | undefined);
-  });
   const end = (e: PointerEvent): void => {
-    thumb.lift(mine(e));
+    if (e.pointerId === steerer) {
+      steerer = undefined;
+      thumb.clear();
+    }
     tracked.delete(e.pointerId);
     pointers.lift(e.pointerId);
   };
+  window.addEventListener('pointermove', (e) => {
+    // A mouse that moves with no button down was let go where nobody saw it.
+    if (e.pointerType === 'mouse' && e.buttons === 0) return end(e);
+    thumb.move(mine(e), e.clientX, e.clientY);
+    if (tracked.has(e.pointerId)) pointers.at(e.pointerId, spotAt(e.clientX, e.clientY, false) as Intent | undefined);
+  });
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
+  stick.addEventListener('lostpointercapture', end);
   actions.addEventListener('contextmenu', (e) => e.preventDefault());
   view?.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
