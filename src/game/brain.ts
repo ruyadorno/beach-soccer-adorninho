@@ -61,7 +61,10 @@ export class Brain {
 
   private decide(): void {
     const { match: m, me } = this;
-    if (m.owner === me) this.withBall();
+    // Something good lies near, and the ball is not his to worry about: he fetches it.
+    const good = m.owner !== me && !this.shotComing() && (m.owner?.side === me.side || !this.mine()) ? m.powers.near(me, RIVALS.fetch) : undefined;
+    if (good) this.to(good.x, good.y, true);
+    else if (m.owner === me) this.withBall();
     else if (m.owner?.side === me.side) this.support(m.owner);
     else if (this.shotComing()) this.stopShot();
     else if (this.mine()) this.chase();
@@ -78,10 +81,12 @@ export class Brain {
     const nearest = Math.min(...m.rivalsOf(me).map((r) => Math.hypot(r.x - me.x, r.y - me.y)));
     const ahead = m.rivalsOf(me).filter((r) => (r.x - me.x) * me.way > 0 && (r.x - me.x) * me.way < 70 && Math.abs(r.y - me.y) < 26);
     const asked = m.asked && m.t - m.asked.at < 1 ? m.asked.act : undefined;
+    // With a special ball in his boot he does not wait to get near.
+    const from = RIVALS.shootFrom * (me.loaded ? 1.5 : 1);
     const ripe = me.face === me.way && this.held > 0.25;
 
     if (me.side === 0 && asked === 'pass') this.act = { do: 'pass', power: Math.abs(mate.x - me.x) > 150 ? 0.5 : 0.1, tilt: 0 };
-    else if (ripe && (asked === 'shoot' || (away < RIVALS.shootFrom && m.rng() < lerp(0.6, 0.16, away / RIVALS.shootFrom)))) {
+    else if (ripe && (asked === 'shoot' || (away < from && m.rng() < lerp(0.6, 0.16, away / from)))) {
       const power = clamp(0.35 + away / 360 + either(m.rng) * 0.2, 0.2, 0.95);
       const gap = this.openCorner();
       this.act = { do: 'shoot', power, tilt: gap };
@@ -134,7 +139,7 @@ export class Brain {
     const y = b.y + b.vy * Math.max(0, time);
     this.to(me.x, y, true);
     // How soon he sees it, and whether he sees it at all, is his GUARD.
-    if (time < 0.34 + me.who.stats.guard * 0.03 && Math.abs(y - me.y) > 5 && m.rng() < 0.3 + me.who.stats.guard * 0.12) m.dive(me);
+    if (time < 0.34 + me.stats.guard * 0.03 && Math.abs(y - me.y) > 5 && m.rng() < 0.3 + me.stats.guard * 0.12) m.dive(me);
   }
 
   /** Whether the ball is his to go to, or his teammate's. */
@@ -157,7 +162,7 @@ export class Brain {
       this.to(at.x - me.way * 3, at.y, true);
       const high = b.z > KICK.volley && m.toBall(me) < 40;
       const away = Math.abs(m.goalFor(me) - me.x);
-      if (high && me.leave <= 0 && away < 190 && m.rng() < 0.4) this.act = { do: 'shoot', power: 0.45 + m.rng() * 0.35, tilt: this.openCorner() };
+      if (high && me.leave <= 0 && away < 190 && m.rng() < 0.4) this.act = { do: 'shoot', power: 0.45 + m.rng() * 0.35, tilt: this.openCorner(), special: m.rng() < 0.6 };
       return;
     }
     // Goal side of the ball, then in.
@@ -176,7 +181,7 @@ export class Brain {
   }
 
   private rest(lo: number, hi: number): void {
-    this.tired = lo + this.match.rng() * (hi - lo) - this.me.who.stats.steal * 0.08;
+    this.tired = lo + this.match.rng() * (hi - lo) - this.me.stats.steal * 0.08;
   }
 
   /** Between the ball and the goal, nearer the goal the nearer the ball is. */

@@ -1,6 +1,6 @@
 /*
  * The frame around the play view: black leather, stitched edges, seven-segment
- * displays in metal bezels, three arcade-style action buttons.
+ * displays in metal bezels, a joystick and two arcade-style action buttons.
  *
  * Every length is in design pixels times --u. The design canvas is 1080 wide
  * (the approved sketch), and src/ui/layout.ts sets --u for the window.
@@ -313,9 +313,6 @@ button {
 .act.blue .ring {
   border-image-source: url('/assets/frame/btn-ring-blue.webp');
 }
-.act.blue .plunger {
-  border-image-source: url('/assets/frame/btn-plunger-blue.webp');
-}
 .act.yellow .ring {
   border-image-source: url('/assets/frame/btn-ring-yellow.webp');
 }
@@ -341,18 +338,15 @@ button {
   overflow: visible;
   transition: transform 40ms ease-out;
 }
-.act .arrow path {
+.act .arrow g {
   fill: none;
-  stroke-width: 15;
+  stroke-width: 11;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .act .arrow .lo {
   stroke: rgba(255, 255, 255, 0.1);
   transform: translate(2px, 3px);
-}
-.act.blue .arrow .hi {
-  stroke: rgba(20, 49, 111, 0.85);
 }
 .act.yellow .arrow .hi {
   stroke: rgba(141, 104, 15, 0.85);
@@ -386,6 +380,74 @@ button {
 .act:focus-visible {
   outline: calc(3 * var(--u)) solid rgba(var(--amber), 0.6);
   outline-offset: calc(6 * var(--u));
+}
+
+/* ---------- joystick ---------- */
+
+/* The button's metal rim around a dark round well, and a glossy blue ball that leans as far as it is pushed (--jx, --jy). */
+#stick {
+  --jx: 0;
+  --jy: 0;
+  flex: 1.42;
+  container-type: size;
+  touch-action: none;
+}
+#stick .well,
+#stick .ways,
+#stick .shaft,
+#stick .knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+}
+#stick .well {
+  width: 82cqmin;
+  height: 82cqmin;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 50% 42%, rgb(10, 18, 44) 0 34%, rgb(20, 44, 110) 70%, rgb(38, 82, 184) 100%);
+  box-shadow:
+    inset 0 calc(12 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, 0.8),
+    0 calc(2 * var(--u)) calc(1 * var(--u)) rgba(160, 196, 255, 0.35);
+  transition: box-shadow 60ms ease-out;
+}
+#stick .ways {
+  width: 78cqmin;
+  height: 78cqmin;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+#stick .ways path {
+  fill: none;
+  stroke: rgba(140, 180, 255, 0.55);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#stick .shaft {
+  width: 24cqmin;
+  height: 24cqmin;
+  transform: translate(calc(-50% + var(--jx) * 8cqmin), calc(-50% + var(--jy) * 8cqmin));
+  background: rgb(8, 10, 18);
+  box-shadow: 0 0 calc(10 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+#stick .knob {
+  width: 46cqmin;
+  height: 46cqmin;
+  transform: translate(calc(-50% + var(--jx) * 20cqmin), calc(-50% + var(--jy) * 20cqmin));
+  background:
+    radial-gradient(ellipse 34% 22% at 38% 24%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(circle at 42% 32%, rgb(112, 168, 255) 0, rgb(42, 98, 220) 42%, rgb(16, 46, 130) 84%, rgb(10, 28, 86) 100%);
+  box-shadow:
+    calc(4 * var(--u)) calc(16 * var(--u)) calc(20 * var(--u)) rgba(0, 0, 0, 0.65),
+    inset 0 calc(-5 * var(--u)) calc(8 * var(--u)) rgba(120, 170, 255, 0.25);
+  transition: transform 40ms ease-out;
+}
+/* At the rim he sprints, and the well lights up. */
+#stick.rim .well {
+  box-shadow:
+    inset 0 calc(12 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, 0.6),
+    0 0 calc(16 * var(--u)) calc(4 * var(--u)) rgba(96, 160, 255, 0.75);
 }
 
 /* ---------- debossed mark ---------- */
@@ -464,6 +526,21 @@ button {
   width: calc(986 * var(--u));
   height: calc(120 * var(--u));
   min-height: 0;
+}
+/* A wide window has bare leather beside the view: the joystick gets that, at a size for a thumb. */
+#frame.wide #actions {
+  position: relative;
+}
+#frame.wide #stick {
+  position: absolute;
+  right: calc(100% + 30 * var(--u));
+  bottom: 0;
+  width: calc(276 * var(--u));
+  height: calc(276 * var(--u));
+}
+#frame.wide #stick .ring {
+  border-width: calc(90 * var(--u));
+  border-image-width: calc(90 * var(--u));
 }
 #frame.wide .act {
   border-radius: calc(46 * var(--u));

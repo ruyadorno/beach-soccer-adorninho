@@ -1,12 +1,12 @@
 # Adorninho's Beach Soccer
 
-Two-a-side beach soccer with Adorninho, on the same three-button console as [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho).
+Two-a-side beach soccer with Adorninho, on the console of [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho), with a joystick in the place of its blue button.
 
 **Status: proof of concept.** One match of one period can be played: the Vultures against the Porks, two against two, in English, Portuguese and French. The playoff, the other clubs and people, the album and the rest are still mockups.
 
-![A bicycle kick in the proof of concept](docs/design/clip-poc.gif)
+![A meteor bicycle kick in the proof of concept](docs/design/clip-poc.gif)
 
-The clip runs in the game, from a position set up for it. The other pictures in [`docs/design/`](docs/design/) are mockups, and the plays in them are scripted by hand.
+The clip runs in the game, from a position set up for it. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
 
 ## Playing it
 
@@ -18,23 +18,34 @@ npm run build      # a static page in dist/
 
 | | With the ball | Without it |
 | --- | --- | --- |
-| Blue | Run; hold to sprint; twice to turn round | the same |
-| Yellow, green | Toward the sea, toward the stand | the same |
-| Yellow twice | Pass; hold the second press for a long one | Slide tackle |
-| Green twice | Shoot; hold the second press for power | Poke |
-| Yellow and green | Stop and shield | Stop |
+| Blue joystick | Run any way; to the rim to sprint | the same |
+| Yellow | Pass; hold it for a long one | Slide tackle |
+| Green | Shoot; hold it for power | Poke |
+| Yellow twice | Lob over everybody | |
+| Green twice | Bicycle kick, or a volley when running at the goal | |
 
-On a keyboard the arrows run in eight directions (twice, or with Shift, to sprint), **A** passes or slides, **S** shoots or pokes, and both are held for power. A gamepad does the same with its stick, its bottom and right buttons, and a shoulder button to sprint. `P` or `Esc` pauses.
+On a keyboard the arrows run in eight directions (twice, or with Shift, to sprint), **A** is yellow and **S** is green. A gamepad does the same with its stick, its bottom and right buttons, and a shoulder button to sprint. `P` or `Esc` pauses. The joystick aims a kick, and bends the ball for a moment after it. Standing still shields the ball.
 
-A pass pressed while a teammate has the ball asks for it. A kick pressed just before a high ball arrives is struck in the air.
+A pass pressed while a teammate has the ball asks for it, and a shot tells them to have a go. A kick pressed just before a high ball arrives is struck in the air.
+
+Things drop on the sand during a match, and whoever runs over one has it, rivals too:
+
+| | |
+| --- | --- |
+| Pão de queijo | Faster legs for whoever takes it |
+| Golden coconut | The next shot is a meteor, and goes through whoever is in its way |
+| Cold coconut | The next shot is ice, and freezes whoever stops it |
+| Hibiscus | Better stats for the whole side |
+| Crab | Slows the other side down |
+| Jellyfish | Slows whoever steps on it |
 
 ## How it is built
 
 Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.
 
-- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides. The same seed and the same orders always play the same match.
+- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides, `powers.ts` what turns up on the sand. The same seed and the same orders always play the same match.
 - `src/tuning.ts`: every speed, distance and timing.
-- `src/input/`: the three buttons (`gestures.ts`), the keyboard and the gamepad (`keys.ts`), and which of them is being used (`controls.ts`).
+- `src/input/`: the joystick (`thumb.ts`), the two buttons (`intents.ts`), and one controller that a thumb, a keyboard and a gamepad all go through (`keys.ts`, `controls.ts`).
 - `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.
 - `public/assets/` is painted by `python3 tools/art/export.py`.
 
@@ -59,7 +70,7 @@ node tools/art/console_shots.cjs http://localhost:5199/ OUT name=score,period,go
 python3 tools/art/console_clip.py BEFORE AFTER OUT.gif
 ```
 
-What the game itself loads is painted by `python3 tools/art/export.py`.
+What the game itself loads is painted by `python3 tools/art/export.py`. Its `things` also need a checkout of `jogo-do-coco-adorninho` beside this one, where the coconuts and the crab come from.
 
 Adorninho is never drawn in the Roosters' kit: `cast.py` refuses to. Pictures that stand for the game use the Vultures.
 

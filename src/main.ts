@@ -5,6 +5,7 @@ import { HOME_URL } from './config';
 import { bindInputs } from './input/bind';
 import { intents } from './input/intents';
 import { keys } from './input/keys';
+import { thumb } from './input/thumb';
 import { BootScene } from './scenes/BootScene';
 import { MatchScene } from './scenes/MatchScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -15,7 +16,7 @@ import { setupOverlay } from './ui/overlay';
 import { viewSizeInDevicePixels, watchViewSize } from './view';
 
 const frame = setupFrame();
-bindInputs(intents, keys, frame);
+bindInputs(thumb, intents, keys, frame);
 setupOverlay(frame.view);
 app.soundOn = storage.sound();
 app.musicOn = storage.music();
@@ -63,6 +64,7 @@ const sync = (): void => {
   storage.saveMusic(app.musicOn);
   intents.releaseAll();
   intents.flush();
+  thumb.clear();
   keys.clear();
   if (app.paused) game.pause();
   else game.resume();

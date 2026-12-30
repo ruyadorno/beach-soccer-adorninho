@@ -19,7 +19,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Adorninho" />
     <title>Adorninho's Beach Soccer</title>
-    <meta name="claude:search" content="A playable pixel-art beach soccer game, two against two, inside a black leather three-button handheld console. Run, pass, shoot, slide and poke with three buttons, a keyboard or a gamepad. One two-minute match, a proof of concept." />
+    <meta name="claude:search" content="A playable pixel-art beach soccer game, two against two, inside a black leather handheld console with a joystick and two buttons. Pass, lob, shoot, slide and poke by touch, keyboard or gamepad, and pick up power-ups for meteor and freezing shots. One two-minute match, a proof of concept." />
   </head>
   <body>
     <div id="frame" class="stack">
@@ -45,9 +45,9 @@
       </div>
 
       <div id="actions">
-        <button type="button" class="act blue" data-intent="run"></button>
-        <button type="button" class="act yellow" data-intent="sea"></button>
-        <button type="button" class="act green" data-intent="stand"></button>
+        <div class="act blue" id="stick" role="img"></div>
+        <button type="button" class="act yellow" data-intent="pass"></button>
+        <button type="button" class="act green" data-intent="shoot"></button>
       </div>
 
       <div id="mark">ruyadorno.com</div>

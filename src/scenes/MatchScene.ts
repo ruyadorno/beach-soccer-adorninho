@@ -13,6 +13,7 @@ import { Controls } from '../input/controls';
 import { intents } from '../input/intents';
 import { keys } from '../input/keys';
 import { freshMenu, readMenu } from '../input/menu';
+import { thumb } from '../input/thumb';
 import { storage } from '../storage';
 import { STR } from '../strings';
 import { MATCH, PITCH } from '../tuning';
@@ -21,10 +22,17 @@ import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
 import { Figure, type Sheets } from '../views/people';
 import { Sandstorm } from '../views/sandstorm';
+import { Things } from '../views/things';
 import { INK, Layer } from '../views/ui';
 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
+
+/** The colours a special ball leaves behind it, from its head to its tail. */
+const TAIL = {
+  meteor: [0xfff2a0, 0xffb020, 0xff6a1c, 0xc02818],
+  frost: [0xffffff, 0xb8f4ff, 0x6cc8ff, 0x3c7ce0],
+} as const;
 
 /** One match: the game's rules (`src/game/match.ts`) played by whoever holds the buttons, and the picture of it. */
 export class MatchScene extends Phaser.Scene {
@@ -39,8 +47,11 @@ export class MatchScene extends Phaser.Scene {
   private ballShadow!: Phaser.GameObjects.Image;
   private trail: Array<{ x: number; y: number; z: number }> = [];
   private sand!: Sandstorm;
+  private things!: Things;
   private marker!: Phaser.GameObjects.Image;
   private lines!: Phaser.GameObjects.Graphics;
+  /** What the ball drags behind it, under the ball itself. */
+  private wake!: Phaser.GameObjects.Graphics;
   private ui!: Layer;
   private goals!: Phaser.GameObjects.BitmapText;
   private big!: Phaser.GameObjects.BitmapText;
@@ -65,7 +76,7 @@ export class MatchScene extends Phaser.Scene {
     fitCamera(this).setBackgroundColor('#120e16');
     const seconds = DEBUG ? Number(params.get('seconds')) || undefined : undefined;
     this.match = new Match({ people: [ADORNINHO, TRANCA, BIA, JAMANTA], seed: (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0, seconds, auto: DEBUG && params.has('auto') });
-    this.controls = new Controls(intents, keys, () => navigator.getGamepads?.() ?? []);
+    this.controls = new Controls(thumb, intents, keys, () => navigator.getGamepads?.() ?? []);
     this.arena = new Arena(this, this.board);
     const sheets = this.cache.json.get('people') as Sheets;
     this.figures = this.match.men.map((m) => new Figure(this, sheets, m.who.id));
@@ -74,8 +85,10 @@ export class MatchScene extends Phaser.Scene {
     this.ballShadow = this.add.image(0, 0, 'shadow-11').setAlpha(0.45).setDepth(DEPTH.shadows);
     this.ball = this.add.sprite(0, 0, 'ball', 0).setOrigin(0.5, 11 / 12);
     this.sand = new Sandstorm(this);
+    this.things = new Things(this);
     this.marker = this.add.image(0, 0, 'marker').setOrigin(0.5, 1).setDepth(DEPTH.over);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
+    this.wake = this.add.graphics();
     this.trail = [];
     this.cam = this.aim();
     this.rest = 0;
@@ -93,8 +106,7 @@ export class MatchScene extends Phaser.Scene {
     this.small = this.ui.text(VIEW / 2, 50, '', INK.white);
     this.say(STR.match.kickoff, MATCH.kickoff);
     freshMenu();
-    this.controls.reset(1);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.controls.destroy());
+    this.controls.reset();
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -110,11 +122,11 @@ export class MatchScene extends Phaser.Scene {
 
   private tick(dt: number): void {
     const m = this.match;
-    const order = this.controls.step(dt, { attacking: m.attacking, face: m.hero.face });
+    const order = this.controls.step(dt, { attacking: m.attacking });
     const was = m.phase;
     m.step(dt, order);
     if (m.phase === 'kickoff' && was !== 'kickoff') {
-      this.controls.reset(m.hero.way);
+      this.controls.reset();
       this.cam = this.aim();
       this.trail = [];
     }
@@ -184,6 +196,34 @@ export class MatchScene extends Phaser.Scene {
         sfx(e.hard > 1 ? 'whistles' : 'whistle');
         this.ref.blow = 0.8;
         break;
+      case 'lift':
+        sfx('lift');
+        this.sand.puff(e.x, e.y, 6);
+        break;
+      case 'drop':
+        if (seen) sfx('drop');
+        break;
+      case 'take': {
+        const bad = (e.by!.side === 1) !== (e.power === 'jelly');
+        sfx(bad ? 'sting' : 'power');
+        this.things.taken(e.power!, e.by!);
+        this.sand.sparks(e.x, e.y, 14, 12, [0xffffff, 0xffe860, 0xffb0d8]);
+        break;
+      }
+      case 'charged':
+        sfx(e.shot!);
+        this.cameras.main.shake(140, e.shot === 'meteor' ? 0.008 : 0.004);
+        this.sand.sparks(e.x, e.y, m.ball.z + 5, 22, TAIL[e.shot!]);
+        break;
+      case 'burn':
+        sfx('burn');
+        this.cameras.main.shake(120, 0.008);
+        this.sand.sparks(e.x, e.y, 20, 24, TAIL.meteor);
+        break;
+      case 'freeze':
+        sfx('frost');
+        this.sand.sparks(e.x, e.y, 24, 24, TAIL.frost);
+        break;
       case 'golden':
         this.say(STR.match.golden, 2.4);
         break;
@@ -204,7 +244,7 @@ export class MatchScene extends Phaser.Scene {
     const W = STR.match;
     if (last.side === 0) {
       sfx('roar');
-      const how = last.own ? W.own : last.kind === 'bike' ? W.bicycle : last.kind === 'volley' ? W.volley : last.kind === 'head' ? W.header : '';
+      const how = last.own ? W.own : last.shot ? W[last.shot] : last.kind === 'bike' ? W.bicycle : last.kind === 'volley' ? W.volley : last.kind === 'head' ? W.header : '';
       this.say(W.goal, 2.6, how ? `${how} ${last.by.who.name}` : last.by.who.name);
       this.cameras.main.shake(200, 0.008);
     } else {
@@ -242,19 +282,24 @@ export class MatchScene extends Phaser.Scene {
     this.referee(dt, cam);
 
     const bx = b.x - cam + lean(b.y);
-    this.ball.setPosition(bx, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6).setFrame((((Math.round(b.spin * 3) % 8) + 8) % 8));
+    this.ball.setPosition(bx, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6);
     this.ballShadow.setPosition(bx, b.y + 1).setScale(Math.max(0.55, 1 - b.z * 0.006)).setVisible(!b.afloat);
+    const shot = m.charged?.shot;
+    const skin = shot ? `ball-${shot}` : 'ball';
+    if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
+    this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
     this.sand.update(dt, cam);
+    this.things.update(dt, m.t, cam, m.powers, m.men);
 
     const hx = hero.x - cam + lean(hero.y);
     const top = hero.y - hero.z - 54 + Math.round(Math.sin(m.t * 6));
     this.marker.setPosition(hx, top + 5).setVisible(m.phase !== 'over' && !hero.held);
 
     const g = this.lines.clear();
-    this.streak(g, dt, cam);
+    this.streak(this.wake.clear().setDepth(DEPTH.play + b.y + 0.5), dt, cam);
     // The power of the kick he is winding up.
     const charge = this.controls.charge;
-    if (charge && m.phase === 'play') {
+    if (charge && charge.power > 0.2 && m.phase === 'play') {
       const w = 30;
       const x = Math.round(hx - w / 2);
       const y = Math.round(hero.y + 5);
@@ -278,16 +323,29 @@ export class MatchScene extends Phaser.Scene {
 
   /** A hard ball leaves a streak. */
   private streak(g: Phaser.GameObjects.Graphics, dt: number, cam: number): void {
-    const { ball: b, owner } = this.match;
+    const { ball: b, owner, charged } = this.match;
     if (dt <= 0) return;
     if (owner || speedOf(b) < 105 || b.net) {
       this.trail.shift();
     } else this.trail.push({ x: b.x, y: b.y, z: b.z });
-    if (this.trail.length > 9) this.trail.shift();
+    if (this.trail.length > (charged ? 14 : 9)) this.trail.shift();
+    if (charged) return this.blaze(g, cam, charged.shot);
     this.trail.forEach((p, i) => {
       const k = i / this.trail.length;
       g.fillStyle(0xffffff, 0.1 + 0.32 * k).fillCircle(p.x - cam + lean(p.y), p.y - p.z - 5, 1.2 + 2.8 * k);
     });
+  }
+
+  /** A special ball drags fire behind it, or ice. */
+  private blaze(g: Phaser.GameObjects.Graphics, cam: number, shot: keyof typeof TAIL): void {
+    const colours = TAIL[shot];
+    const { ball: b, t } = this.match;
+    this.trail.forEach((p, i) => {
+      const k = (i + 1) / this.trail.length;
+      const flick = Math.sin(t * 50 + i * 2.1) * 2 * (1 - k);
+      g.fillStyle(colours[Math.min(3, Math.floor((1 - k) * 4))]!, 0.35 + 0.6 * k).fillCircle(p.x - cam + lean(p.y), p.y - p.z - 5 + flick, 1.5 + 7 * k);
+    });
+    if (Math.random() < 0.6) this.sand.sparks(b.x, b.y, b.z + 5, 2, colours);
   }
 
   /** The referee keeps up with play along the stand, and never gets in the way. */
@@ -331,8 +389,8 @@ export class MatchScene extends Phaser.Scene {
       l.text(VIEW / 2, 116, `${m.points} ${STR.over.points}`, INK.yellow);
       this.choices = [STR.over.again, STR.over.title].map((w, i) => l.text(VIEW / 2, 140 + i * 16, w));
       l.legend([
-        { intents: ['sea', 'stand'], text: STR.title.choose },
-        { intents: ['run'], text: STR.title.ok },
+        { intents: ['stick'], text: STR.title.choose },
+        { intents: ['pass', 'shoot'], text: STR.title.ok },
       ]);
       freshMenu();
       return;

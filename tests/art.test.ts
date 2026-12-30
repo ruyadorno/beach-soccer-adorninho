@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { POWERS } from '../src/game/powers';
 import { MOVES, REF_MOVES, TURNED } from '../src/game/moves';
 import { BOARDS, ADORNINHO, BIA, JAMANTA, TRANCA } from '../src/game/squads';
 import { SCENERY } from '../src/views/scenery';
@@ -29,6 +30,11 @@ describe('the pictures the game loads', () => {
       expect(w).toBe(sheets.cols * sheets.w);
       expect((h / sheets.h) * sheets.cols).toBeGreaterThanOrEqual(last);
     }
+  });
+  it('has a row for everything that turns up on the sand, and both special balls', () => {
+    expect(size('sprites/things.png')).toEqual([26 * 4, 26 * POWERS.length]);
+    expect(size('sprites/thing-icons.png')).toEqual([14 * POWERS.length, 14]);
+    for (const k of ['meteor', 'frost']) expect(size(`sprites/ball-${k}.png`)).toEqual([14 * 8, 14]);
   });
   it('has the stand, the boards and the sand in the sizes the arena expects', () => {
     const { crowd, boards, goal, off } = SCENERY;

@@ -1,7 +1,8 @@
-import { BALL, CARRY, GOAL, HELP, KICK, MATCH, PACE, PASS, PITCH, RIVALS, STEAL } from '../tuning';
-import { type Ball, landing, newBall, speedOf, stepBall, travel } from './ball';
+import { BALL, CARRY, GOAL, KICK, MATCH, PACE, PASS, PITCH, POWER, RIVALS, STEAL } from '../tuning';
+import { type Ball, newBall, speedOf, stepBall, travel } from './ball';
 import { Brain } from './brain';
 import { type Act, Man, type Order, type Person, STILL } from './man';
+import { type Power, Powers, type Shot } from './powers';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
 
 export type Phase = 'kickoff' | 'play' | 'goal' | 'foul' | 'over';
@@ -9,11 +10,15 @@ export type KickKind = 'shoot' | 'volley' | 'head' | 'bike' | 'flick';
 
 /** What the picture and the sound need to hear about. */
 export interface MatchEvent {
-  what: 'kick' | 'touch' | 'land' | 'board' | 'post' | 'net' | 'splash' | 'goal' | 'whistle' | 'steal' | 'slide' | 'block' | 'fall' | 'end' | 'golden';
+  what: 'kick' | 'touch' | 'land' | 'board' | 'post' | 'net' | 'splash' | 'goal' | 'whistle' | 'steal' | 'slide' | 'block' | 'fall' | 'end' | 'golden' | 'lift' | 'drop' | 'take' | 'charged' | 'burn' | 'freeze';
   x: number;
   y: number;
   hard: number;
   kind?: KickKind;
+  /** What was dropped or picked up, by whom, and what is in the ball. */
+  power?: Power;
+  by?: Man;
+  shot?: Shot;
 }
 
 type Kick = Extract<Act, { do: 'pass' | 'shoot' }>;
@@ -59,16 +64,21 @@ export class Match {
   score: [number, number] = [0, 0];
   points = 0;
   /** The last goal, for whoever wants to shout about it. */
-  last?: { side: 0 | 1; by: Man; kind: KickKind; own: boolean };
+  last?: { side: 0 | 1; by: Man; kind: KickKind; own: boolean; shot?: Shot };
   /** Who struck the ball last, how and when. */
   struck?: { by: Man; kind: KickKind; at: number; act: Kick['do'] };
   /** Adorninho wants the ball, or wants his teammate to shoot. */
   asked?: { act: Kick['do']; at: number };
   readonly rng: Rng;
+  readonly powers: Powers;
+  /** The power in the ball on its way, if there is one. */
+  charged?: { shot: Shot; by: Man; at: number };
   private readonly brains: Brain[];
   private readonly auto: boolean;
   private events: MatchEvent[] = [];
   private swinging?: { by: Man; act: Kick; kind: KickKind; in: number };
+  /** The ball he has flicked up for himself, and what he means to do with it. */
+  private lifting?: { by: Man; act: Kick; kind: 'volley' | 'bike'; in: number };
   private early?: { by: Man; act: Kick; until: number };
   private trying = new Map<Man, { act: 'poke' | 'slide'; at: number; done: boolean; dx: number; dy: number }>();
   private phaseT = 0;
@@ -82,6 +92,7 @@ export class Match {
     const [a, b, c, d] = setup.people;
     this.men = [new Man(a, 0, 0, 0, 1), new Man(b, 0, 0, 0, 1), new Man(c, 1, 0, 0, -1), new Man(d, 1, 0, 0, -1)];
     this.rng = seeded(setup.seed);
+    this.powers = new Powers(this.rng);
     this.left = setup.seconds ?? MATCH.seconds;
     this.auto = setup.auto ?? false;
     this.brains = this.men.map((m) => new Brain(this, m));
@@ -92,7 +103,7 @@ export class Match {
     return this.men[0];
   }
 
-  /** True when a double tap is a kick and not a challenge: his side has the ball, or it is there to be struck. */
+  /** True when a press is a kick and not a challenge: his side has the ball, or it is there to be struck. */
   get attacking(): boolean {
     if (this.owner) return this.owner.side === 0;
     if (this.struck?.by === this.hero && this.t - this.struck.at < 0.5) return true;
@@ -126,8 +137,8 @@ export class Match {
     return e;
   }
 
-  private tell(what: MatchEvent['what'], hard = 0, at: { x: number; y: number } = this.ball, kind?: KickKind): void {
-    this.events.push({ what, x: at.x, y: at.y, hard, kind });
+  private tell(what: MatchEvent['what'], hard = 0, at: { x: number; y: number } = this.ball, kind?: KickKind, more: Pick<MatchEvent, 'power' | 'by' | 'shot'> = {}): void {
+    this.events.push({ what, x: at.x, y: at.y, hard, kind, ...more });
   }
 
   // ------------------------------------------------------------------ the clock
@@ -149,14 +160,14 @@ export class Match {
       m.turn = m.way > 0 ? 0 : 180;
       m.acting = undefined;
       m.order = STILL;
-      m.leave = m.wait = 0;
+      m.leave = m.wait = m.frozen = 0;
     }
     Object.assign(this.ball, newBall(mid, PITCH.mid));
     this.ball.net = undefined;
     this.owner = kicker;
     this.heading = [0, 0];
     this.touches = 0;
-    this.struck = this.swinging = this.early = this.asked = undefined;
+    this.struck = this.swinging = this.lifting = this.early = this.asked = this.charged = undefined;
     this.trying.clear();
     this.enter('kickoff');
   }
@@ -175,6 +186,7 @@ export class Match {
     } else if (this.phase === 'play') {
       this.left = Math.max(0, this.left - dt);
       this.orders(dt, order);
+      this.find(dt);
       if (this.left === 0) this.timeUp();
     } else if (this.phase === 'goal') {
       for (const m of this.men) {
@@ -189,6 +201,7 @@ export class Match {
     } else if (this.phase === 'foul') this.freeKick();
 
     for (const m of this.men) this.challenge(m, dt);
+    this.lift(dt);
     this.swing(dt);
     const seen = this.ball;
     for (const m of this.men) m.step(dt, this.owner === m, seen);
@@ -231,35 +244,39 @@ export class Match {
 
   private orders(dt: number, order: Order): void {
     this.men.forEach((m, i) => {
-      m.order = i === 0 && !this.auto ? this.helped(order) : this.brains[i]!.think(dt);
+      m.order = i === 0 && !this.auto ? order : this.brains[i]!.think(dt);
       const act = m.order.act;
+      // Under a ball he has flicked up he keeps his feet where they are.
+      if (this.lifting?.by === m) m.order = { ...STILL, bend: m.order.bend };
       if (!act || m.held) return;
       if (act.do === 'pass' || act.do === 'shoot') this.wantKick(m, act);
       else this.wantBall(m, act.do);
     });
   }
 
-  /**
-   * Three buttons have no way to run slantwise and stop on a row, so running at a ball that is not
-   * his he drifts onto its row. A lane that is pressed always wins.
-   */
-  private helped(order: Order): Order {
-    const { hero, ball } = this;
-    if (!order.help || order.mx === 0 || order.my !== 0 || this.owner?.side === 0) return order;
-    const ahead = (ball.x - hero.x) * Math.sign(order.mx);
-    if (ahead < -6 || ahead > HELP.within) return order;
-    const at = this.owner ? ball.y : landing(ball).y;
-    return { ...order, my: clamp((at - hero.y) / HELP.ease, -HELP.most, HELP.most) };
+  /** The things on the sand. */
+  private find(dt: number): void {
+    for (const { thing, by } of this.powers.step(dt, this.men, this.ball)) this.tell(by ? 'take' : 'drop', 1, thing, undefined, { power: thing.kind, by });
   }
 
   private wantKick(m: Man, act: Kick): void {
-    if (this.swinging?.by === m) return;
+    if (this.lifting?.by === m) return;
+    if (this.swinging?.by === m) {
+      // The second press beat his foot to the ball.
+      if (act.special && !this.swinging.act.special && this.swinging.act.do === act.do) {
+        this.swinging = undefined;
+        this.begin(m, act);
+      }
+      return;
+    }
+    // The second press of a tap that has already gone.
+    if (act.special && this.struck?.by === m && this.t - this.struck.at < 0.35) return;
     if (this.owner && this.owner !== m) {
       // His teammate has it: a pass asks for the ball, a shot tells the other to have a go.
       if (this.owner.side === m.side) this.asked = { act: act.do, at: this.t };
       return;
     }
-    if (this.owner === m || this.canStrike(m, 0)) this.startKick(m, act);
+    if (this.owner === m || this.canStrike(m, 0)) this.begin(m, act);
     else this.early = { by: m, act, until: this.t + KICK.early };
   }
 
@@ -274,26 +291,54 @@ export class Match {
     if (this.t > e.until || e.by.held || (this.owner && this.owner !== e.by)) this.early = undefined;
     else if (this.owner === e.by || this.canStrike(e.by, 7)) {
       this.early = undefined;
-      this.startKick(e.by, e.act);
+      this.begin(e.by, e.act);
+    }
+  }
+
+  /** A kick begins. The special shot needs the ball in the air: when it is on the sand he flicks it up first. */
+  private begin(m: Man, act: Kick): void {
+    const b = this.ball;
+    if (!act.special || act.do === 'pass' || b.z + b.vz * 0.08 > KICK.volley) return this.startKick(m, act, this.kindOf(act));
+    // Running at the goal he volleys it. Standing, or pulling away, it goes over his head.
+    const kind = m.order.mx * m.way > 0.3 ? 'volley' : 'bike';
+    const { up, in: wait } = KICK.lift[kind];
+    b.vx = (m.x + m.vx / PACE.grip + m.way * (kind === 'bike' ? 1 : 9) - b.x) / wait;
+    b.vy = (m.y + m.vy / PACE.grip + 1 - b.y) / wait;
+    b.vz = up;
+    this.owner = undefined;
+    m.play('flick');
+    this.lifting = { by: m, act, kind, in: wait - SWING[kind].wait };
+    this.tell('lift', 1);
+  }
+
+  private lift(dt: number): void {
+    const l = this.lifting;
+    if (!l) return;
+    l.in -= dt;
+    if (l.by.held || this.owner) this.lifting = undefined;
+    else if (l.in <= 0) {
+      this.lifting = undefined;
+      if (this.canStrike(l.by, 0)) this.startKick(l.by, l.act, l.kind);
     }
   }
 
   /** The height of the ball picks the kick. */
   kindOf(act: Kick): KickKind {
     const z = this.ball.z + this.ball.vz * 0.08;
-    if (z > KICK.over) return act.do === 'shoot' && act.power > 0.4 ? 'bike' : 'head';
+    if (z > KICK.over) return act.do === 'shoot' && act.special ? 'bike' : 'head';
     if (z > KICK.volley) return 'volley';
     return act.do === 'pass' ? 'flick' : 'shoot';
   }
 
-  private startKick(m: Man, act: Kick): void {
-    const kind = this.kindOf(act);
+  private startKick(m: Man, act: Kick, kind: KickKind): void {
     // Over his head and behind him it goes: he turns his back on the goal first.
     if (kind === 'bike') m.turn = m.way > 0 ? 180 : 0;
     if (kind === 'head' && this.ball.z > 42) m.vz = 95;
     m.play(kind);
-    m.acting!.at = SWING[kind].from;
-    this.swinging = { by: m, act, kind, in: SWING[kind].wait };
+    // A tap winds up a little longer, so that a second one can still change it.
+    const wait = act.tap ? Math.max(SWING[kind].wait, KICK.windup) : SWING[kind].wait;
+    m.acting!.at = Math.max(0, SWING[kind].from + SWING[kind].wait - wait);
+    this.swinging = { by: m, act, kind, in: wait };
   }
 
   private swing(dt: number): void {
@@ -308,14 +353,20 @@ export class Match {
 
   private strike(m: Man, act: Kick, kind: KickKind): void {
     const b = this.ball;
-    const { shot, touch } = m.who.stats;
+    const { shot, touch } = m.stats;
+    this.charged = undefined;
     if (act.do === 'shoot') {
+      const shotIn = m.loaded?.shot;
+      if (shotIn) {
+        this.charged = { shot: shotIn, by: m, at: this.t };
+        m.loaded = undefined;
+      }
       const line = this.goalFor(m);
       const away = Math.abs(line - b.x);
       const atGoal = kind === 'bike' || m.face === m.way;
       const skill = 1 + (shot - 4) * KICK.perPoint;
-      const pace = lerp(KICK.slow, KICK.fast, act.power) * skill * KICK.air[kind === 'flick' ? 'shoot' : kind];
-      const stray = either(this.rng) * KICK.stray * (1 + (4 - shot) * 0.2) * (0.5 + act.power) * clamp(away / 150, 0.5, 2) * (m.side === 1 ? RIVALS.stray : 1);
+      const pace = lerp(KICK.slow, KICK.fast, act.power) * skill * KICK.air[kind === 'flick' ? 'shoot' : kind] * (shotIn ? POWER[shotIn].pace : 1);
+      const stray = either(this.rng) * KICK.stray * Math.max(0.2, 1 + (4 - shot) * 0.2) * (0.5 + act.power) * clamp(away / 150, 0.5, 2) * (m.side === 1 ? RIVALS.stray : 1) * (act.special ? KICK.wild : 1);
       const dx = atGoal ? line - b.x : m.face * 200;
       const dy = atGoal ? PITCH.mid + act.tilt * 15 + stray - b.y : act.tilt * 60 + stray;
       const far = Math.hypot(dx, dy);
@@ -326,22 +377,25 @@ export class Match {
       b.vz = clamp((height - b.z + 0.5 * BALL.gravity * time * time) / time, -120, KICK.steepest);
     } else {
       const mate = this.mateOf(m);
-      const long = act.power >= PASS.long;
-      let time = clamp(Math.hypot(mate.x - b.x, mate.y - b.y) / PASS.speed, PASS.shortest, PASS.longest);
+      const lob = act.special;
+      const long = !lob && act.power >= PASS.long;
+      const direct = Math.hypot(mate.x - b.x, mate.y - b.y) / PASS.speed;
+      let time = lob ? clamp(direct * PASS.lob.slower, PASS.lob.shortest, PASS.lob.longest) : clamp(direct, PASS.shortest, PASS.longest);
       if (long) time = Math.min(PASS.longest, time * 1.25);
-      const stray = PASS.stray * (1 + (4 - touch) * 0.25);
+      const stray = PASS.stray * Math.max(0.2, 1 + (4 - touch) * 0.25);
       const x = mate.x + mate.vx * time * 0.85 + m.way * (long ? PASS.ahead : 10) + either(this.rng) * stray;
       const y = clamp(mate.y + mate.vy * time * 0.7 + act.tilt * 22 + either(this.rng) * stray, PITCH.top, PITCH.bottom - 12);
       const tx = clamp(x, 16, PITCH.length - 16);
       b.vx = (tx - b.x) / time;
       b.vy = (y - b.y) / time;
-      b.vz = (PASS.arrive - b.z + 0.5 * BALL.gravity * time * time) / time;
+      b.vz = ((lob ? PASS.lob.arrive : PASS.arrive) - b.z + 0.5 * BALL.gravity * time * time) / time;
     }
     this.owner = undefined;
     m.leave = CARRY.after;
     this.struck = { by: m, kind, at: this.t, act: act.do };
     this.asked = undefined;
     this.tell('kick', act.do === 'shoot' ? act.power : 0.2, b, kind);
+    if (this.charged) this.tell('charged', 1, b, kind, { shot: this.charged.shot, by: m });
   }
 
   // ------------------------------------------------------------------ taking it off somebody
@@ -386,7 +440,7 @@ export class Match {
     if (!c) return;
     c.at += dt;
     const b = this.ball;
-    const extra = (m.who.stats.steal - 4) * STEAL.perPoint;
+    const extra = (m.stats.steal - 4) * STEAL.perPoint;
     const victim = this.owner && this.owner.side !== m.side ? this.owner : undefined;
     if (c.act === 'poke') {
       if (c.at < STEAL.poke.at) return;
@@ -397,7 +451,7 @@ export class Match {
       if (between && this.rng() > STEAL.shielded) return;
       // Whoever has only just won it is not robbed in the same breath.
       if (victim && this.t - this.ownedSince < STEAL.breath) return;
-      this.win(m, victim, 0.55 + m.who.stats.steal * 0.07);
+      this.win(m, victim, 0.55 + m.stats.steal * 0.07);
       return;
     }
     const s = STEAL.slide;
@@ -446,7 +500,7 @@ export class Match {
     this.hurt = hurt;
     hurt.play('fall', 0.7);
     this.owner = undefined;
-    this.swinging = this.early = undefined;
+    this.swinging = this.lifting = this.early = this.charged = undefined;
     this.enter('foul');
     this.tell('fall', 1, hurt);
     this.tell('whistle', 1);
@@ -478,6 +532,7 @@ export class Match {
     this.phaseT = 1;
     this.touches = 0;
     this.heading = [0, 0];
+    this.lifting = this.charged = undefined;
     this.early = this.early?.by === m ? this.early : undefined;
   }
 
@@ -486,6 +541,8 @@ export class Match {
     const s = this.struck;
     if (!this.owner && s && this.t - s.at < KICK.bend && s.by.order.bend) b.vy += s.by.order.bend * KICK.curl * dt;
     for (const e of stepBall(b, dt, this.t, this.rng)) this.tell(e.what, e.hard);
+    const c = this.charged;
+    if (c && !b.net && (this.t - c.at > POWER[c.shot].lasts || speedOf(b) < POWER.dead)) this.charged = undefined;
     if (b.net && this.phase === 'play') return this.goal(b.net);
     if (this.owner) this.carry(this.owner, dt);
   }
@@ -497,7 +554,7 @@ export class Match {
   private carry(o: Man, dt: number): void {
     const b = this.ball;
     this.phaseT += dt;
-    if (o.held && o.acting!.move !== 'bike' && o.acting!.move !== 'head') {
+    if (o.held && o.acting?.move !== 'bike' && o.acting?.move !== 'head') {
       this.owner = undefined;
       return;
     }
@@ -543,23 +600,41 @@ export class Match {
   private pickUp(): void {
     const b = this.ball;
     if (this.owner || b.net) return;
-    const near = this.men.filter((m) => m.leave <= 0 && (!m.held || m.acting!.move === 'save')).toSorted((p, q) => this.toBall(p) - this.toBall(q));
+    // A ball he has flicked up for himself is not his teammate's to take.
+    const busy = this.lifting?.by;
+    const near = this.men.filter((m) => m.leave <= 0 && !(busy && busy !== m && busy.side === m.side) && (!m.held || m.acting?.move === 'save')).toSorted((p, q) => this.toBall(p) - this.toBall(q));
     for (const m of near) {
       const saving = m.acting?.move === 'save';
-      const { touch, guard } = m.who.stats;
+      const { touch, guard } = m.stats;
       const reach = saving ? 13 + guard * 2.4 : CARRY.take + (this.struck?.act === 'pass' && this.struck.by.side === m.side ? 4 : 0);
       if (this.toBall(m) > reach) return;
       if (b.z > (saving ? GOAL.tall : CARRY.chest)) continue;
-      if (this.swinging?.by === m || this.early?.by === m) return;
+      if (this.swinging?.by === m || this.lifting?.by === m || this.early?.by === m) return;
+      const c = this.charged;
+      if (c) {
+        // His own side gets out of its way. Nobody else stops a meteor, and stopping the frozen one has its price.
+        if (m.side === c.by.side || m.leave > 0) continue;
+        if (c.shot === 'meteor') {
+          m.play('fall', POWER.meteor.down);
+          m.vx = Math.sign(b.vx) * 80;
+          m.leave = 0.8;
+          b.vx *= POWER.meteor.through;
+          b.vy *= POWER.meteor.through;
+          this.tell('burn', 1, m);
+          continue;
+        }
+        m.freeze(POWER.frost.still);
+        this.tell('freeze', 1, m);
+      }
       const speed = speedOf(b);
-      if (saving || speed > CARRY.hot + (touch - 4) * CARRY.hotPerPoint) {
+      if (c || saving || speed > CARRY.hot + (touch - 4) * CARRY.hotPerPoint) {
         // Too hot to hold: it comes off him.
         this.tell('block', speed);
         b.vx = -b.vx * 0.22;
         b.vy = either(this.rng) * 60;
         b.vz = 70 + this.rng() * 60;
         m.leave = 0.22;
-        this.struck = undefined;
+        this.struck = this.charged = undefined;
         return;
       }
       if (b.z > CARRY.foot) {
@@ -583,11 +658,11 @@ export class Match {
     const side: 0 | 1 = (net === 'right') === this.men[0].way > 0 ? 0 : 1;
     const by = this.struck?.by ?? this.owner ?? this.men.filter((m) => m.side === side).toSorted((p, q) => this.toBall(p) - this.toBall(q))[0]!;
     const kind = this.struck?.kind ?? 'shoot';
-    this.last = { side, by, kind, own: by.side !== side };
+    this.last = { side, by, kind, own: by.side !== side, shot: this.charged?.shot };
     this.score[side]++;
     if (side === 0) this.points += MATCH.points.goal + (kind === 'volley' || kind === 'head' || kind === 'bike' ? MATCH.points.air : 0);
     this.owner = undefined;
-    this.swinging = this.early = undefined;
+    this.swinging = this.lifting = this.early = undefined;
     for (const m of this.men) if (!m.held) m.play(m.side === side ? 'celebrate' : 'sad', MATCH.goal);
     this.enter('goal');
     this.tell('goal', side === 0 ? 1 : 0);

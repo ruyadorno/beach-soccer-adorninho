@@ -1,5 +1,6 @@
 import { PACE, PITCH } from '../tuning';
 import { MOVES, type Move, frameAt } from './moves';
+import type { Boost, Shot } from './powers';
 import { clamp } from './rng';
 
 export interface Stats {
@@ -24,8 +25,6 @@ export interface Order {
   sprint: boolean;
   /** Stand between the ball and whoever wants it. */
   shield: boolean;
-  /** With three buttons he finds the ball's row by himself, unless a lane is pressed. */
-  help?: boolean;
   /** Something to do this instant. */
   act?: Act;
   /** Bends a ball just kicked, from -1 (the stand) to 1 (the sea). */
@@ -33,8 +32,8 @@ export interface Order {
 }
 
 export type Act =
-  | { do: 'pass'; power: number; tilt: number }
-  | { do: 'shoot'; power: number; tilt: number }
+  /** `tap`: short enough for a second press to turn it into the special kick, which is a lob, or a bicycle or a volley. */
+  | { do: 'pass' | 'shoot'; power: number; tilt: number; tap?: boolean; special?: boolean }
   | { do: 'poke' }
   | { do: 'slide' };
 
@@ -59,6 +58,10 @@ export class Man {
   /** Seconds before he may take the ball, and before he may try for it. */
   leave = 0;
   wait = 0;
+  /** What he picked up and still feels, the special ball he has yet to strike, and seconds left as ice. */
+  boosts: Boost[] = [];
+  loaded?: { shot: Shot; left: number };
+  frozen = 0;
 
   constructor(
     readonly who: Person,
@@ -82,12 +85,33 @@ export class Man {
 
   /** True while a move has him and he can do nothing else. */
   get held(): boolean {
-    return this.acting !== undefined && HELD.has(this.acting.move);
+    return this.frozen > 0 || (this.acting !== undefined && HELD.has(this.acting.move));
+  }
+
+  /** His own numbers, and what the things of the beach add to them or take away. */
+  get stats(): Stats {
+    if (this.boosts.length === 0) return this.who.stats;
+    const s = { ...this.who.stats };
+    for (const b of this.boosts) for (const [k, v] of Object.entries(b.stats) as Array<[keyof Stats, number]>) s[k] = clamp(s[k] + v, -3, 9);
+    return s;
+  }
+
+  freeze(seconds: number): void {
+    this.frozen = seconds;
+    this.acting = undefined;
+    this.vx = this.vy = 0;
+  }
+
+  private wearOff(dt: number): void {
+    for (const b of this.boosts) b.left -= dt;
+    if (this.boosts.some((b) => b.left <= 0)) this.boosts = this.boosts.filter((b) => b.left > 0);
+    if (this.loaded && (this.loaded.left -= dt) <= 0) this.loaded = undefined;
+    this.frozen = Math.max(0, this.frozen - dt);
   }
 
   /** How fast his legs carry him next to somebody with 4 for PACE. */
   get legs(): number {
-    return 1 + (this.who.stats.pace - 4) * PACE.perPoint;
+    return 1 + (this.stats.pace - 4) * PACE.perPoint;
   }
 
   play(move: Move, extra = 0): void {
@@ -99,12 +123,15 @@ export class Man {
   step(dt: number, withBall: boolean, look?: { x: number; y: number }): void {
     this.leave = Math.max(0, this.leave - dt);
     this.wait = Math.max(0, this.wait - dt);
-    this.clock += dt;
+    const ice = this.frozen > 0;
+    this.wearOff(dt);
+    if (!ice) this.clock += dt;
     if (this.z > 0 || this.vz > 0) {
       this.vz -= 430 * dt;
       this.z = Math.max(0, this.z + this.vz * dt);
       if (this.z === 0) this.vz = 0;
     }
+    if (ice) return;
     if (this.acting) {
       this.acting.at += dt;
       if (this.acting.at >= this.acting.until) this.acting = undefined;
@@ -118,7 +145,7 @@ export class Man {
       this.vx += ((mx / long) * top - this.vx) * k;
       this.vy += ((my / long) * top * (PACE.lane / PACE.jog) - this.vy) * k;
       if (mx === 0 && my === 0 && this.speed < 5) this.vx = this.vy = 0;
-    } else if (this.acting!.move !== 'tackle' && this.z === 0) {
+    } else if (this.acting?.move !== 'tackle' && this.z === 0) {
       this.vx *= Math.exp(-6 * dt);
       this.vy *= Math.exp(-6 * dt);
     }

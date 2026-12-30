@@ -1,115 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import type { Order } from '../src/game/man';
-import { Gestures, type Scene } from '../src/input/gestures';
-import type { Intent } from '../src/input/intents';
-import { DirectControl, Keys, type Stick, readPad } from '../src/input/keys';
-import { GESTURE, KICK } from '../src/tuning';
+import { Controls } from '../src/input/controls';
+import { Intents } from '../src/input/intents';
+import { DirectControl, Keys, type Scene, type Stick, readPad } from '../src/input/keys';
+import { Thumb } from '../src/input/thumb';
 
 const DT = 1 / 120;
-const BALL: Scene = { attacking: true, face: 1 };
-const NONE: Scene = { attacking: false, face: 1 };
+const BALL: Scene = { attacking: true };
+const NONE: Scene = { attacking: false };
 
-/** Plays a list of presses, each [button, from, until] in seconds, and keeps every order. */
-function play(presses: Array<[Intent, number, number]>, seconds: number, scene = BALL): { orders: Order[]; acts: Array<NonNullable<Order['act']> & { at: number }>; at: (t: number) => Order; g: Gestures } {
-  const g = new Gestures();
-  g.reset(1);
-  const orders: Order[] = [];
-  const acts: Array<NonNullable<Order['act']> & { at: number }> = [];
-  const down = new Set<number>();
-  for (let i = 0; i * DT < seconds; i++) {
-    const t = i * DT;
-    presses.forEach(([b, from, until], k) => {
-      if (t >= from && t < until && !down.has(k)) {
-        down.add(k);
-        g.press(b, scene);
-      } else if (t >= until && down.has(k)) {
-        down.delete(k);
-        g.release(b);
-      }
-    });
-    const o = g.step(DT);
-    orders.push(o);
-    if (o.act) acts.push({ ...o.act, at: t });
-  }
-  return { orders, acts, at: (t) => orders[Math.round(t / DT)]!, g };
-}
-
-describe('the three buttons', () => {
-  it('sets him jogging on a tap of blue, at once, and keeps him going', () => {
-    const { at } = play([['run', 0.1, 0.18]], 1);
-    expect(at(0.05).mx).toBe(0);
-    expect(at(0.12)).toMatchObject({ mx: 1, sprint: false });
-    expect(at(0.9)).toMatchObject({ mx: 1, sprint: false });
+describe('the joystick', () => {
+  const land = (x: number, y: number): Thumb => {
+    const t = new Thumb();
+    t.land(1, x, y, { x: 100, y: 100 }, 50);
+    return t;
+  };
+  it('answers from where the thumb lands, every way there is', () => {
+    expect(land(125, 100)).toMatchObject({ x: 0.5, y: 0, on: true, rim: false });
+    expect(land(103, 102).on).toBe(false);
+    const up = land(100, 40);
+    expect([up.x, up.y, up.rim]).toEqual([0, -1, true]);
+    const corner = land(200, 200);
+    expect(Math.hypot(corner.x, corner.y)).toBeCloseTo(1);
   });
-
-  it('sprints while blue is held', () => {
-    const { at } = play([['run', 0.1, 0.7]], 1);
-    expect(at(0.5)).toMatchObject({ mx: 1, sprint: true });
-    expect(at(0.8)).toMatchObject({ mx: 1, sprint: false });
+  it('takes the middle along past the rim, so that turning back is a short move', () => {
+    const t = land(110, 100);
+    t.move(1, 250, 100);
+    expect(t.x).toBeCloseTo(1);
+    t.move(1, 180, 100);
+    expect(t.x).toBeCloseTo(-0.4);
   });
-
-  it('turns him round on two taps of blue', () => {
-    const { at, g } = play([['run', 0.1, 0.17], ['run', 0.28, 0.35]], 1);
-    expect(at(0.2).mx).toBe(1);
-    expect(at(0.4).mx).toBe(-1);
-    expect(g.heard.turn).toBe(1);
-  });
-
-  it('steps toward the sea and the stand, and drifts while held', () => {
-    const { at } = play([['sea', 0.1, 0.16], ['stand', 1, 1.8]], 2);
-    expect(at(0.12).my).toBe(1);
-    expect(at(0.5).my).toBe(0);
-    expect(at(1.7).my).toBe(-1);
-    expect(at(1.9).my).toBe(0);
-  });
-
-  it('passes on yellow twice and shoots on green twice, with the ball', () => {
-    expect(play([['sea', 0.1, 0.17], ['sea', 0.28, 0.34]], 1).acts).toMatchObject([{ do: 'pass' }]);
-    expect(play([['stand', 0.1, 0.17], ['stand', 0.28, 0.34]], 1).acts).toMatchObject([{ do: 'shoot' }]);
-  });
-
-  it('slides and pokes without it, on the second press and not on its release', () => {
-    const slide = play([['sea', 0.1, 0.17], ['sea', 0.28, 0.6]], 1, NONE).acts;
-    expect(slide).toMatchObject([{ do: 'slide' }]);
-    expect(slide[0]!.at).toBeLessThan(0.3);
-    expect(play([['stand', 0.1, 0.17], ['stand', 0.28, 0.34]], 1, NONE).acts).toMatchObject([{ do: 'poke' }]);
-  });
-
-  it('gives a longer second press more power, up to the most there is', () => {
-    const power = (held: number): number => {
-      const [a] = play([['stand', 0.1, 0.17], ['stand', 0.28, 0.28 + held]], 2).acts;
-      return a?.do === 'shoot' ? a.power : -1;
-    };
-    expect(power(0.06)).toBeLessThan(0.2);
-    expect(power(0.3)).toBeGreaterThan(0.4);
-    expect(power(1.2)).toBe(1);
-    expect(play([['stand', 0.1, 0.17], ['stand', 0.28, 1.5]], 2).acts[0]!.at).toBeLessThan(0.28 + KICK.charge + 0.05);
-  });
-
-  it('does not take two slow steps for a double tap', () => {
-    const { acts } = play([['sea', 0.1, 0.17], ['sea', 0.1 + GESTURE.double + 0.03, 0.5]], 1);
-    expect(acts).toEqual([]);
-  });
-
-  it('aims at a corner from a drift or from the other button, and bends the ball after', () => {
-    const drifted = play([['stand', 0, 0.5], ['stand', 0.6, 0.66], ['stand', 0.75, 0.9]], 1).acts;
-    expect(drifted).toMatchObject([{ do: 'shoot', tilt: -1 }]);
-    const other = play([['stand', 0.1, 0.17], ['stand', 0.28, 0.6], ['sea', 0.4, 0.9]], 1);
-    expect(other.acts).toMatchObject([{ do: 'shoot', tilt: 1 }]);
-    expect(other.at(0.7).bend).toBe(1);
-    expect(play([['stand', 0.1, 0.17], ['stand', 0.28, 0.4]], 1).acts).toMatchObject([{ tilt: 0 }]);
-  });
-
-  it('stops and shields on yellow and green together, and stays stopped', () => {
-    const { at, acts } = play([['run', 0, 0.06], ['sea', 0.5, 1], ['stand', 0.53, 1]], 1.5);
-    expect(at(0.4).mx).toBe(1);
-    expect(at(0.8)).toMatchObject({ mx: 0, my: 0, shield: true });
-    expect(at(1.3)).toMatchObject({ mx: 0, my: 0, shield: false });
-    expect(acts).toEqual([]);
+  it('hears only the finger that has it, and lets go with it', () => {
+    const t = land(150, 100);
+    t.move(2, 50, 100);
+    t.lift(2);
+    expect(t.x).toBe(1);
+    t.lift(1);
+    expect([t.x, t.y, t.on]).toEqual([0, 0, false]);
   });
 });
 
-describe('a keyboard or a gamepad', () => {
+describe('whatever is in the player\'s hands', () => {
+  it('listens to the last thing touched', () => {
+    const [thumb, i, k] = [new Thumb(), new Intents(), new Keys()];
+    const c = new Controls(thumb, i, k, () => []);
+    thumb.land(1, 140, 100, { x: 100, y: 100 }, 50);
+    expect(c.step(DT, BALL).mx).toBeCloseTo(0.8);
+    thumb.lift(1);
+    k.press('ArrowLeft');
+    expect(c.step(DT, BALL).mx).toBe(-1);
+    expect(c.device).toBe('keys');
+  });
+  it('does not lose a tap that came and went between two frames', () => {
+    const i = new Intents();
+    const c = new Controls(new Thumb(), i, new Keys(), () => []);
+    i.press('shoot', 'touch:1');
+    i.release('shoot', 'touch:1');
+    c.step(DT, BALL);
+    expect(c.step(DT, BALL).act).toMatchObject({ do: 'shoot', tap: true });
+  });
+});
+
+describe('the controls on the pitch', () => {
   const still: Stick = { x: 0, y: 0, a: false, s: false, sprint: false };
   const go = (moments: Array<[number, Partial<Stick>]>, seconds: number, scene = BALL): Order[] => {
     const d = new DirectControl();
@@ -126,12 +78,36 @@ describe('a keyboard or a gamepad', () => {
     const o = go([[0, { x: -1, y: 1 }], [0.5, {}]], 1);
     expect(o[30]).toMatchObject({ mx: -1, my: 1, sprint: false });
     expect(o.at(-1)).toMatchObject({ mx: 0, my: 0, shield: true });
+    expect(go([[0, { x: 0.5, y: 0.3 }]], 0.1).at(-1)).toMatchObject({ mx: 0.5, my: 0.3 });
   });
-  it('acts on one press: A passes or slides, S shoots or pokes', () => {
+  it('acts on one press: yellow passes or slides, green shoots or pokes', () => {
     expect(acts(go([[0.1, { a: true }], [0.2, {}]], 0.5))).toMatchObject([{ do: 'pass' }]);
     expect(acts(go([[0.1, { s: true, y: -1 }], [0.4, {}]], 0.6))).toMatchObject([{ do: 'shoot' }]);
     expect(acts(go([[0.1, { a: true }], [0.2, {}]], 0.5, NONE))).toEqual([{ do: 'slide' }]);
     expect(acts(go([[0.1, { s: true }], [0.2, {}]], 0.5, NONE))).toEqual([{ do: 'poke' }]);
+  });
+  it('kicks harder the longer it is held, up to the most there is', () => {
+    const power = (held: number): number => {
+      const [a] = acts(go([[0.1, { s: true }], [0.1 + held, {}]], 2));
+      return a?.do === 'shoot' ? a.power : -1;
+    };
+    expect(power(0.06)).toBeLessThan(0.2);
+    expect(power(0.3)).toBeGreaterThan(0.4);
+    expect(power(1.2)).toBe(1);
+  });
+  it('sends a tap off at once and the special kick on the second press', () => {
+    const twice = go([[0.1, { s: true }], [0.17, {}], [0.26, { s: true }], [0.6, {}]], 1);
+    expect(acts(twice)).toMatchObject([{ do: 'shoot', tap: true }, { do: 'shoot', special: true }]);
+    expect(twice.findIndex((o) => o.act) * DT).toBeLessThan(0.2);
+    expect(twice.findIndex((o) => o.act && 'special' in o.act && o.act.special) * DT).toBeLessThan(0.28);
+    expect(acts(go([[0.1, { a: true }], [0.17, {}], [0.26, { a: true }], [0.3, {}]], 1))).toMatchObject([{ do: 'pass' }, { do: 'pass', special: true }]);
+  });
+  it('takes two slow presses, or a yellow and a green, for two kicks', () => {
+    for (const second of [[0.6, { s: true }], [0.26, { a: true }]] as Array<[number, Partial<Stick>]>) {
+      const got = acts(go([[0.1, { s: true }], [0.17, {}], second, [second[0] + 0.07, {}]], 1));
+      expect(got).toHaveLength(2);
+      expect(got[1]).not.toHaveProperty('special');
+    }
   });
   it('sprints with Shift, or on an arrow pressed twice', () => {
     expect(go([[0, { x: 1, sprint: true }]], 0.2).at(-1)!.sprint).toBe(true);

@@ -8,6 +8,7 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - Interface text lives in `src/strings/`, a file for each language with the same keys. A new text goes into all three, and `tests/words.test.ts` measures it.
 - The ball is never pulled back to a player's feet. It is touched on, the sand slows it, and he catches it up.
 - Adorninho never appears in the Roosters' kit, in any picture. Pictures that stand for the game use the Vultures.
+- The controls are a joystick and two buttons. One press acts and a second one makes it special; nothing waits to see whether a second press is coming.
 - Clubs are decoration: they have no strength.
 - The repository is public. The real clubs that inspired these are not named in it.
 - Every match has the next of the seven boards (`boardFor`).

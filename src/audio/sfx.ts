@@ -100,6 +100,20 @@ const EFFECTS = {
   // A pea whistle: two notes that beat against each other.
   whistle: () => whistle([0.32]),
   whistles: () => whistle([0.16, 0.16, 0.6]),
+  // The things on the sand.
+  lift: () => tone({ type: 'sine', from: 220, to: 520, dur: 0.12, gain: 0.25 }),
+  drop: () => tone({ type: 'triangle', from: 1180, to: 420, dur: 0.32, gain: 0.12 }),
+  power: () => tune(['C5', 'E5', 'G5', 'C6', 'E6'], 0.05, { gain: 0.16 }),
+  sting: () => tune(['E5', 'Eb5', 'D5', 'C#5'], 0.07, { gain: 0.16 }),
+  meteor: () => {
+    tone({ type: 'sawtooth', from: 220, to: 46, dur: 0.6, gain: 0.3 });
+    hiss({ from: 700, to: 3200, dur: 0.7, gain: 0.5 });
+  },
+  frost: () => tune(['B6', 'F#6', 'E6', 'B5'], 0.06, { type: 'triangle', gain: 0.22 }),
+  burn: () => {
+    tone({ type: 'square', from: 150, to: 40, dur: 0.25, gain: 0.3 });
+    hiss({ from: 2600, to: 300, dur: 0.3, gain: 0.45 });
+  },
   // The stand: a roar that swells and goes, and a groan.
   roar: () => {
     hiss({ from: 700, to: 1300, dur: 1.9, gain: 0.55 });

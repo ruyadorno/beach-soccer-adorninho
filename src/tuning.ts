@@ -94,6 +94,13 @@ export const KICK = {
   /** Heights where the kick changes: a volley from here, a header or a bicycle from there. */
   volley: 13,
   over: 30,
+  /** The power of a special kick, and how long a tap winds up, for a second one to catch it. */
+  special: 0.72,
+  windup: 0.17,
+  /** It strays this many times as far as a plain shot. */
+  wild: 2.4,
+  /** He flicks the ball up in front of him, or over his head, and waits this long under it. */
+  lift: { volley: { up: 140, in: 0.5 }, bike: { up: 196, in: 0.52 } },
   /** What striking it in the air is worth. */
   air: { shoot: 1, volley: 1.16, head: 0.92, bike: 1.22 },
   /** After a kick the lanes bend the ball for this long, this hard. */
@@ -112,6 +119,8 @@ export const PASS = {
   /** A pass held at least this long (a share of a full charge) goes long: higher, and into the space ahead. */
   long: 0.4,
   ahead: 58,
+  /** A lob hangs over everybody, and comes down at the height of a head. */
+  lob: { slower: 1.45, shortest: 0.95, longest: 1.4, arrive: 38 },
   stray: 9,
 } as const;
 
@@ -129,23 +138,16 @@ export const STEAL = {
   clear: 95,
 } as const;
 
-/** The three buttons, in seconds. */
+/** The buttons, in seconds. */
 export const GESTURE = {
   /** The second press of a double tap comes within this of the first. */
   double: 0.28,
-  /** Blue held longer than this is a sprint. */
-  hold: 0.17,
-  /** A tap of yellow or green is a step this long. */
-  step: 0.2,
-  /** A drift this long tilts a kick that comes right after it. */
-  tilt: 0.32,
-  tiltFor: 0.3,
-  /** Yellow and green this close together are both at once. */
-  both: 0.07,
+  /** A press shorter than this is a tap, which a second one can turn into a special kick. */
+  tap: 0.17,
 } as const;
 
-/** Three buttons: how near a ball has to be for him to drift onto its row, and how hard he does. */
-export const HELP = { within: 170, ease: 16, most: 0.8 } as const;
+/** The blue joystick. `reach` is how far it goes, in design pixels of the frame; the rest are shares of that. */
+export const STICK = { reach: 130, dead: 0.22, /** Pushed this far he sprints. */ rim: 0.9 } as const;
 
 export const MATCH = {
   seconds: 120,
@@ -160,15 +162,44 @@ export const MATCH = {
 
 export const RIVALS = {
   /** How often one looks up and thinks again. */
-  think: 0.26,
+  think: 0.2,
   /** Seconds between tries for the ball. */
-  tries: [1.6, 3.2],
+  tries: [1.1, 2.3],
   slide: 0.05,
   shootFrom: 175,
+  /** How far off they go to fetch something good. */
+  fetch: 80,
   /** How far their shots stray, next to Adorninho's side. */
-  stray: 1.7,
+  stray: 1.3,
   /** A rival runs this share of what the legs would allow. */
-  effort: 0.84,
+  effort: 0.95,
+} as const;
+
+/** What turns up on the sand. The stats are added to a person's own while it lasts. */
+export const POWER = {
+  /** Seconds of play before the first, and between one and the next. */
+  first: 8,
+  every: [12, 18],
+  most: 2,
+  /** It drops from the sky for this long, and lies there until it is this old. */
+  fall: 0.55,
+  stays: 12,
+  reach: 15,
+  /** How far from the ball it may land, and how far from anybody. */
+  spread: 170,
+  room: 46,
+  /** Seconds a special ball waits for a shot. */
+  loaded: 25,
+  pao: { who: 'taker', seconds: 10, stats: { pace: 5 } },
+  hibiscus: { who: 'side', seconds: 10, stats: { shot: 2, touch: 3, steal: 3, guard: 2 } },
+  crab: { who: 'others', seconds: 8, stats: { pace: -5, steal: -2 } },
+  jelly: { who: 'taker', seconds: 6, stats: { pace: -6, touch: -3 } },
+  /** The meteor is this much faster, keeps this much of its speed through a man, and burns for this long. */
+  meteor: { pace: 1.35, through: 0.85, lasts: 2.2, down: 0.6 },
+  /** Whoever stops the frozen ball is ice for this long. */
+  frost: { pace: 1.12, lasts: 2.2, still: 2.4 },
+  /** A special ball slower than this is only a ball again. */
+  dead: 70,
 } as const;
 
 /** How far past its edge a button still hears a finger, in design pixels of the frame. */

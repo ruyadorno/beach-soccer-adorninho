@@ -31,11 +31,16 @@ export class Sandstorm {
     this.throwUp(x, y, 14, [0xffffff, 0x8ce8e0, 0x2cb4d8]);
   }
 
-  private throwUp(x: number, y: number, n: number, colours: readonly number[]): void {
+  /** Bits off a special ball: fire, or ice. */
+  sparks(x: number, y: number, z: number, n: number, colours: readonly number[]): void {
+    this.throwUp(x, y, n, colours, z);
+  }
+
+  private throwUp(x: number, y: number, n: number, colours: readonly number[], z = 1): void {
     for (let i = 0; i < n; i++) {
       const a = 0.35 + Math.random() * 2.45;
       const v = 18 + Math.random() * 44;
-      this.grains.push({ x, y, z: 1, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 1.2, life: 0.3 + Math.random() * 0.25, colour: colours[i % colours.length]! });
+      this.grains.push({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 1.2, life: 0.3 + Math.random() * 0.25, colour: colours[i % colours.length]! });
     }
     if (this.grains.length > 160) this.grains.splice(0, this.grains.length - 160);
   }

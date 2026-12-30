@@ -10,83 +10,83 @@ const pad = (): { i: Intents; f: Fingers } => {
 describe('fingers on the buttons', () => {
   it('presses, slides to the next button and lifts', () => {
     const { i, f } = pad();
-    f.at(1, 'sea');
-    expect(i.takePress('sea')).toBe(true);
-    f.at(1, 'run');
-    expect([i.isDown('sea'), i.isDown('run')]).toEqual([false, true]);
+    f.at(1, 'pass');
+    expect(i.takePress('pass')).toBe(true);
+    f.at(1, 'shoot');
+    expect([i.isDown('pass'), i.isDown('shoot')]).toEqual([false, true]);
     f.at(1, undefined);
-    expect(i.isDown('run')).toBe(false);
-    f.at(1, 'run');
+    expect(i.isDown('shoot')).toBe(false);
+    f.at(1, 'shoot');
     f.lift(1);
-    expect(i.isDown('run')).toBe(false);
+    expect(i.isDown('shoot')).toBe(false);
   });
 
-  it('holds three buttons with three fingers', () => {
+  it('holds both buttons with two fingers', () => {
     const { i, f } = pad();
-    f.sync([[1, 'sea'], [2, 'run'], [3, 'stand']]);
-    expect([i.isDown('sea'), i.isDown('run'), i.isDown('stand')]).toEqual([true, true, true]);
-    f.sync([[2, 'run']]);
-    expect([i.isDown('sea'), i.isDown('run'), i.isDown('stand')]).toEqual([false, true, false]);
+    f.sync([[1, 'pass'], [2, 'shoot']]);
+    expect([i.isDown('pass'), i.isDown('shoot')]).toEqual([true, true]);
+    f.sync([[2, 'shoot']]);
+    expect([i.isDown('pass'), i.isDown('shoot')]).toEqual([false, true]);
   });
 
   it('does not press again for a finger that stays put', () => {
     const { i, f } = pad();
-    f.sync([[1, 'stand']]);
-    expect(i.takePress('stand')).toBe(true);
-    f.sync([[1, 'stand']]);
-    f.sync([[1, 'stand'], [2, 'sea']]);
-    expect(i.takePress('stand')).toBe(false);
+    f.sync([[1, 'pass']]);
+    expect(i.takePress('pass')).toBe(true);
+    f.sync([[1, 'pass']]);
+    f.sync([[1, 'pass'], [2, 'shoot']]);
+    expect(i.takePress('pass')).toBe(false);
   });
 
   // The bug: a phone drops the "finger lifted" event, and the button never answers again.
   it('lets go of a finger whose lift was never reported, at the next touch', () => {
     const { i, f } = pad();
-    f.sync([[1, 'stand'], [2, 'run']]);
-    i.takePress('stand');
-    // Finger 1 lifted and nobody said so. Finger 3 now taps jump.
-    f.sync([[2, 'run'], [3, 'stand']]);
-    expect(i.takePress('stand')).toBe(true);
-    f.sync([[2, 'run']]);
-    expect(i.isDown('stand')).toBe(false);
+    f.sync([[1, 'pass'], [2, 'shoot']]);
+    i.takePress('pass');
+    // Finger 1 lifted and nobody said so. Finger 3 now taps it.
+    f.sync([[2, 'shoot'], [3, 'pass']]);
+    expect(i.takePress('pass')).toBe(true);
+    f.sync([[2, 'shoot']]);
+    expect(i.isDown('pass')).toBe(false);
   });
 
   it('gives the button to the finger that lands on it, even with a stale one still listed', () => {
     const { i, f } = pad();
-    f.at(1, 'stand');
-    i.takePress('stand');
-    // Finger 1 is gone but was never lifted here. A new finger taps jump twice.
-    f.at(2, 'stand');
-    expect(i.takePress('stand')).toBe(true);
+    f.at(1, 'pass');
+    i.takePress('pass');
+    // Finger 1 is gone but was never lifted here. A new finger taps it twice.
+    f.at(2, 'pass');
+    expect(i.takePress('pass')).toBe(true);
     f.lift(2);
-    expect(i.isDown('stand')).toBe(false);
-    f.at(3, 'stand');
-    expect(i.takePress('stand')).toBe(true);
+    expect(i.isDown('pass')).toBe(false);
+    f.at(3, 'pass');
+    expect(i.takePress('pass')).toBe(true);
     f.lift(3);
-    expect(i.isDown('stand')).toBe(false);
+    expect(i.isDown('pass')).toBe(false);
   });
 
   it('keeps quiet about a finger that lost its button to a newer one', () => {
     const { i, f } = pad();
-    f.at(1, 'stand');
-    f.at(2, 'stand');
-    i.takePress('stand');
-    f.at(1, 'stand');
-    expect(i.takePress('stand')).toBe(false);
+    f.at(1, 'pass');
+    f.at(2, 'pass');
+    i.takePress('pass');
+    f.at(1, 'pass');
+    expect(i.takePress('pass')).toBe(false);
     f.lift(1);
-    expect(i.isDown('stand')).toBe(true);
+    expect(i.isDown('pass')).toBe(true);
     f.lift(2);
-    expect(i.isDown('stand')).toBe(false);
+    expect(i.isDown('pass')).toBe(false);
   });
 
   it('stays quiet for a finger that was down while everything was released', () => {
     const { i, f } = pad();
-    f.sync([[1, 'run']]);
+    f.sync([[1, 'shoot']]);
     i.releaseAll();
     i.flush();
-    f.sync([[1, 'run']]);
-    expect(i.isDown('run')).toBe(false);
+    f.sync([[1, 'shoot']]);
+    expect(i.isDown('shoot')).toBe(false);
     f.sync([]);
-    f.sync([[2, 'run']]);
-    expect(i.takePress('run')).toBe(true);
+    f.sync([[2, 'shoot']]);
+    expect(i.takePress('shoot')).toBe(true);
   });
 });

@@ -1,19 +1,18 @@
 /**
- * The three buttons by what they do, in the order of the row: run (blue), toward the sea
- * (yellow), toward the stand (green). No DOM in here, so it runs in tests.
+ * The two action buttons by what they do with the ball: pass (yellow) and shoot (green). Without
+ * it they are the slide and the poke. No DOM in here, so it runs in tests.
  *
- * What a tap, a hold or a double tap of them means on the pitch is worked out in `gestures.ts`.
- * A keyboard and a gamepad have more keys than three, so on the pitch they go their own way
- * (`keys.ts`) and only menus hear them through these.
+ * The blue one is a joystick and goes its own way (`thumb.ts`). What a press, a hold or a double
+ * tap means on the pitch is worked out in `keys.ts`, the same for a thumb, a key and a gamepad.
  */
-export const INTENTS = ['run', 'sea', 'stand'] as const;
+export const INTENTS = ['pass', 'shoot'] as const;
 export type Intent = (typeof INTENTS)[number];
 
 type Listener = (intent: Intent, down: boolean) => void;
 
 export class Intents {
-  private readonly holders: Record<Intent, Set<string>> = { run: new Set(), sea: new Set(), stand: new Set() };
-  private readonly pressed: Record<Intent, boolean> = { run: false, sea: false, stand: false };
+  private readonly holders: Record<Intent, Set<string>> = { pass: new Set(), shoot: new Set() };
+  private readonly pressed: Record<Intent, boolean> = { pass: false, shoot: false };
   private readonly listeners = new Set<Listener>();
   private tapped = false;
 

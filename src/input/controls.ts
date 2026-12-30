@@ -1,7 +1,7 @@
-import { type Order, STILL } from '../game/man';
-import { type Charge, Gestures, type Scene } from './gestures';
+import type { Order } from '../game/man';
 import type { Intents } from './intents';
-import { DirectControl, type Keys, readPad } from './keys';
+import { type Charge, DirectControl, type Keys, type Scene, type Stick, readPad } from './keys';
+import type { Thumb } from './thumb';
 
 export type Device = 'buttons' | 'keys' | 'pad';
 
@@ -10,47 +10,41 @@ export type Device = 'buttons' | 'keys' | 'pad';
  * touched is the one that is listened to, so nobody has to choose in a menu.
  */
 export class Controls {
-  readonly gestures = new Gestures();
   private readonly direct = new DirectControl();
   device: Device = 'buttons';
-  private scene: Scene = { attacking: false, face: 1 };
-  private readonly off: () => void;
 
   constructor(
-    intents: Intents,
+    private readonly thumb: Thumb,
+    private readonly intents: Intents,
     private readonly keys: Keys,
     private readonly pads: () => ReadonlyArray<Gamepad | null>,
-  ) {
-    this.off = intents.onChange((intent, down) => {
-      if (down) {
-        this.device = 'buttons';
-        this.gestures.press(intent, this.scene);
-      } else this.gestures.release(intent);
-    });
-  }
+  ) {}
 
   get charge(): Charge | undefined {
-    return this.device === 'buttons' ? this.gestures.charge : this.direct.charge;
+    return this.direct.charge;
   }
 
-  reset(way: 1 | -1): void {
-    this.gestures.reset(way);
+  reset(): void {
     this.direct.reset();
   }
 
-  destroy(): void {
-    this.off();
-  }
-
   step(dt: number, scene: Scene): Order {
-    this.scene = scene;
-    const byButtons = this.gestures.step(dt);
-    const pad = readPad(this.pads());
-    const stick = this.keys.stick();
-    if (stick.x || stick.y || stick.a || stick.s) this.device = 'keys';
-    else if (pad && (pad.x || pad.y || pad.a || pad.s)) this.device = 'pad';
-    if (this.device === 'buttons') return byButtons;
-    if (this.device === 'pad') return pad ? this.direct.step(dt, pad, scene) : STILL;
-    return this.direct.step(dt, stick, scene);
+    const { thumb, intents } = this;
+    const on = thumb.on;
+    // A tap that came and went between two frames is still a tap.
+    const buttons: Stick = {
+      x: on ? thumb.x : 0,
+      y: on ? thumb.y : 0,
+      a: [intents.isDown('pass'), intents.takePress('pass')].some(Boolean),
+      s: [intents.isDown('shoot'), intents.takePress('shoot')].some(Boolean),
+      sprint: thumb.rim,
+    };
+    const all: Readonly<Record<Device, Stick | undefined>> = { buttons, keys: this.keys.stick(), pad: readPad(this.pads()) };
+    const used = (d: Device): boolean => {
+      const s = all[d];
+      return s !== undefined && (s.x !== 0 || s.y !== 0 || s.a || s.s);
+    };
+    if (!used(this.device)) this.device = (['buttons', 'keys', 'pad'] as const).find(used) ?? this.device;
+    return this.direct.step(dt, all[this.device] ?? { x: 0, y: 0, a: false, s: false, sprint: false }, scene);
   }
 }

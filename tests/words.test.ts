@@ -20,11 +20,14 @@ describe('the words in every language', () => {
   for (const [lang, w] of Object.entries(WORDS)) {
     it(`fits the screen in ${lang}`, () => {
       for (const s of [w.how.buttons, w.how.keys]) expect(arcade(s), s).toBeLessThan(220);
-      for (const s of [w.how.run, w.how.lanes, w.how.pass, w.how.shoot, w.how.power, w.how.stop]) expect(tiny(s), s).toBeLessThan(184);
-      for (const s of [w.how.move, w.how.keyPass, w.how.keyShoot, w.how.keyPower]) expect(tiny(s), s).toBeLessThan(168);
+      for (const s of [w.how.run, w.how.sprint, w.how.pass, w.how.shoot, w.how.power, w.how.lob, w.how.trick]) expect(tiny(s), s).toBeLessThan(184);
+      for (const s of [w.how.move, w.how.likePass, w.how.likeShoot]) expect(tiny(s), s).toBeLessThan(168);
+      expect(arcade(w.things.title), w.things.title).toBeLessThan(220);
+      for (const [k, s] of Object.entries(w.things)) if (k !== 'title') expect(tiny(s), s).toBeLessThan(172);
+      for (const s of Object.values(w.taken)) expect(tiny(s), s).toBeLessThan(90);
       for (const s of [w.title.play, w.title.controls]) expect(arcade(s), s).toBeLessThan(98);
       for (const s of Object.values(w.match)) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
-      for (const s of [w.match.bicycle, w.match.volley, w.match.header, w.match.own]) expect(arcade(`${s} ADORNINHO`), s).toBeLessThan(236);
+      for (const s of [w.match.bicycle, w.match.volley, w.match.header, w.match.own, w.match.meteor, w.match.frost]) expect(arcade(`${s} ADORNINHO`), s).toBeLessThan(236);
       for (const s of Object.values(w.over)) expect(arcade(s), s).toBeLessThan(176);
     });
   }

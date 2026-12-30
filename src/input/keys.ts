@@ -1,8 +1,19 @@
 import type { Order } from '../game/man';
 import { GESTURE, KICK } from '../tuning';
-import type { Charge, Scene } from './gestures';
 
-/** A stick or a set of arrows, two action buttons and one to sprint: what a keyboard and a gamepad have in common. */
+/** What the controls need to know of the match. */
+export interface Scene {
+  /** A press is a kick, and not a challenge. */
+  attacking: boolean;
+}
+
+/** A kick being held for power, from 0 to 1, for the bar under him. */
+export interface Charge {
+  act: 'pass' | 'shoot';
+  power: number;
+}
+
+/** A stick or a set of arrows, two action buttons and one to sprint: what the console, a keyboard and a gamepad have in common. */
 export interface Stick {
   x: number;
   y: number;
@@ -14,9 +25,13 @@ export interface Stick {
 }
 
 /**
- * A keyboard or a gamepad on the pitch: he goes where the arrows point and stands when they are
- * let go. A and S act on one press, and held longer they kick harder. Shift sprints, and so does
- * an arrow pressed twice and held.
+ * The controls on the pitch: he goes where the stick points and stands when it is let go. A and S
+ * act on one press, and held longer they kick harder. Pressed twice they are the special kicks: a
+ * lob, and a bicycle or a volley. Shift sprints, and so do the rim of the joystick and an arrow
+ * pressed twice and held.
+ *
+ * Nothing waits to see whether a second press is coming. A tap winds up at once, and the match
+ * turns it into the special kick if the second press beats the foot to the ball.
  */
 export class DirectControl {
   charge?: Charge;
@@ -24,30 +39,41 @@ export class DirectControl {
   private was: Stick = { x: 0, y: 0, a: false, s: false, sprint: false };
   private since = 0;
   private holding?: 'a' | 's';
+  /** The last tap that was a kick, waiting for its second. */
+  private tapped = { key: '', at: -9 };
   private flick = { way: '', at: -9, on: false };
 
   reset(): void {
     this.charge = undefined;
     this.holding = undefined;
+    this.tapped.at = -9;
   }
 
   step(dt: number, stick: Stick, scene: Scene): Order {
     this.now += dt;
     let act: Order['act'];
+    const tilt = Math.abs(stick.y) > 0.3 ? stick.y : 0;
     for (const key of ['a', 's'] as const) {
-      if (stick[key] && !this.was[key] && !this.holding) {
-        if (scene.attacking) {
-          this.holding = key;
-          this.since = this.now;
-          this.charge = { act: key === 'a' ? 'pass' : 'shoot', power: 0 };
-        } else act = { do: key === 'a' ? 'slide' : 'poke' };
-      }
+      if (!stick[key] || this.was[key] || this.holding) continue;
+      const kick = key === 'a' ? 'pass' : 'shoot';
+      if (this.tapped.key === key && this.now - this.tapped.at < GESTURE.double) {
+        this.tapped.at = -9;
+        act = { do: kick, power: KICK.special, tilt, special: true };
+      } else if (scene.attacking) {
+        this.holding = key;
+        this.since = this.now;
+        this.charge = { act: kick, power: 0 };
+      } else act = { do: key === 'a' ? 'slide' : 'poke' };
     }
     if (this.holding && this.charge) {
-      this.charge.power = Math.min(1, (this.now - this.since) / KICK.charge);
+      const held = this.now - this.since;
+      this.charge.power = Math.min(1, held / KICK.charge);
       if (!stick[this.holding] || this.charge.power >= 1) {
-        act = { do: this.charge.act, power: this.charge.power, tilt: Math.abs(stick.y) > 0.3 ? Math.sign(stick.y) : 0 };
+        const tap = held < GESTURE.tap;
+        act = { do: this.charge.act, power: this.charge.power, tilt, tap };
+        const key = this.holding;
         this.reset();
+        if (tap) this.tapped = { key, at: this.since };
       }
     }
     const moving = Math.hypot(stick.x, stick.y) > 0.25;

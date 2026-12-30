@@ -1,12 +1,13 @@
 """What the game loads, painted by the same tools as the mock-ups.
 
     python3 tools/art/export.py            everything
-    python3 tools/art/export.py people     only the people (also: arena, ads, crowd, bits)
+    python3 tools/art/export.py people     only the people (also: arena, ads, crowd, bits, things)
 
 Everything goes to public/assets. The people's sheet layout is written beside them, and
 tests/art.test.ts holds src/game/moves.ts to it.
 """
 import json
+import math
 import os
 import sys
 
@@ -19,6 +20,7 @@ import crowd
 import pitch as A
 import scene as S
 import screens
+from paint import C, Painter, pixels, pop   # noqa: E402
 from scene import INK, YEL     # noqa: E402
 
 OUT = os.path.join(cast.HERE, '..', '..', 'public', 'assets')
@@ -146,6 +148,66 @@ def export_bits():
         save(screens.script_logo(*screens.NAMES[lang]), 'scenery', 'title-%s.png' % lang)
 
 
+def jelly(f):
+    """A jellyfish washed up on the sand: a violet dome that quivers, and its threads."""
+    P = Painter(20, 18)
+    q = (0, 0.7, 0, -0.5)[f]
+    for i, x in enumerate((4.5, 7.5, 10, 12.5, 15.5)):
+        sway = 1.2 * math.sin(f * math.pi / 2 + i * 1.3)
+        P.line([(x, 10), (x + sway, 13), (x - sway * 0.6, 16.4)], C('#e070d8'), 1.3)
+    P.gell((2 - q, 2 + q, 18 + q, 14), [(0, C('#fff0ff')), (0.45, C('#d890ff')), (1, C('#7038c0'))])
+    P.ell((5, 4.5 + q, 8.5, 7 + q), C('#ffffff'))
+    return pop(pixels(P, colors=10), ink=(40, 22, 44))
+
+
+def glow_ball(k, stops, spots):
+    """The ball with a power in it: the same roll, another skin."""
+    P = Painter(14, 14)
+    P.gell((1.2, 1.2, 12.8, 12.8), [(a, C(c)) for a, c in stops])
+    for i in range(3):
+        a = k % 8 * math.pi / 4 + i * 2 * math.pi / 3
+        x, y = 7 + 3.5 * math.cos(a), 7 + 3.5 * math.sin(a)
+        P.ell((x - 1.6, y - 1.6, x + 1.6, y + 1.6), C(spots[i % len(spots)]))
+    return pop(pixels(P, colors=10), ink=(60, 16, 20) if spots[0] == '#8a1c10' else (24, 40, 92))
+
+
+def export_things():
+    """What turns up on the sand, mostly from the other games: a row for each of src/game/powers.ts, four frames
+    a row, standing on the cell's bottom edge. Then the same as icons, and the two special balls."""
+    coco = os.path.join(cast.HERE, '..', '..', '..', 'jogo-do-coco-adorninho', 'public', 'assets', 'sprites', 'things')
+    fuga = os.path.join(os.environ.get('FUGA', os.path.join(cast.HERE, '..', '..', '..', 'fuga-de-adorninho')), 'public', 'assets', 'sprites')
+    sheet, where = Image.open(coco + '.png').convert('RGBA'), json.load(open(coco + '.json'))['frames']
+
+    def nut(name):
+        r = where[name]['frame']
+        return sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
+
+    pao, hib = (Image.open(os.path.join(fuga, n + '.png')).convert('RGBA') for n in ('pao', 'hibiscus'))
+    rows = [[pao] * 4, [nut('coco-gold-0')] * 4, [nut('coco-ice-0')] * 4, [hib] * 4,
+            [nut('crab-0'), nut('crab-0'), nut('crab-1'), nut('crab-1')], [jelly(f) for f in range(4)]]
+    im = Image.new('RGBA', (26 * 4, 26 * 6))
+    icons = Image.new('RGBA', (14 * 6, 14))
+    for r, row in enumerate(rows):
+        for f, one in enumerate(row):
+            one = one.crop(one.getbbox())
+            im.paste(one, (26 * f + (26 - one.width) // 2, 26 * r + 26 - one.height))
+        one = row[0].crop(row[0].getbbox())
+        if max(one.size) > 14:
+            k = 14 / max(one.size)
+            one = one.resize((round(one.width * k), round(one.height * k)), Image.BOX)
+            one.putalpha(one.getchannel('A').point(lambda a: 255 if a > 110 else 0))
+        icons.paste(one, (14 * r + (14 - one.width) // 2, (14 - one.height) // 2))
+    save(im, 'sprites', 'things.png')
+    save(icons, 'sprites', 'thing-icons.png')
+    skins = {'meteor': ([(0, '#fff6b0'), (0.4, '#ffb020'), (1, '#d8301c')], ('#8a1c10', '#b83010')),
+             'frost': ([(0, '#ffffff'), (0.5, '#a8f0ff'), (1, '#3c8ce0')], ('#ffffff', '#58b8f0'))}
+    for name, (stops, spots) in skins.items():
+        b = Image.new('RGBA', (14 * 8, 14))
+        for k in range(8):
+            b.paste(glow_ball(k, stops, spots), (14 * k, 0))
+        save(b, 'sprites', 'ball-%s.png' % name)
+
+
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ('arena', 'ads', 'crowd', 'bits', 'people'):
+    for n in sys.argv[1:] or ('arena', 'ads', 'crowd', 'bits', 'things', 'people'):
         globals()['export_' + n]()

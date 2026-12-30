@@ -2,8 +2,9 @@ import type Phaser from 'phaser';
 import { VIEW } from '../config';
 import type { Intent } from '../input/intents';
 
-/** The colours of the three buttons on the frame, for hints that point at them. */
-export const CHIP: Readonly<Record<Intent, number>> = { run: 0x3f7fe8, sea: 0xf0b428, stand: 0x2fb45a };
+/** The joystick or a button, for hints that point at them. */
+export type Hint = Intent | 'stick';
+export const CHIP: Readonly<Record<Hint, number>> = { stick: 0x3f7fe8, pass: 0xf0b428, shoot: 0x2fb45a };
 
 export const INK = { white: 0xffffff, yellow: 0xffd23a, dim: 0x9aa0c8, dark: 0x140c2c, pink: 0xff7ab0 } as const;
 
@@ -51,12 +52,13 @@ export class Layer {
     this.add(this.scene.add.rectangle(0, 0, VIEW, VIEW, 0x0a0618, alpha).setOrigin(0, 0), this.depth - 0.5);
   }
 
-  chip(intent: Intent, x: number, y: number, size = 6): void {
-    this.add(this.scene.add.rectangle(x, y, size, size, CHIP[intent]).setOrigin(0, 0).setStrokeStyle(1, 0xffffff, 0.5));
+  chip(intent: Hint, x: number, y: number, size = 6): void {
+    if (intent === 'stick') this.add(this.scene.add.circle(x + size / 2, y + size / 2, size / 2, CHIP.stick).setStrokeStyle(1, 0xffffff, 0.5));
+    else this.add(this.scene.add.rectangle(x, y, size, size, CHIP[intent]).setOrigin(0, 0).setStrokeStyle(1, 0xffffff, 0.5));
   }
 
   /** A row of hints along the bottom: chips that match the buttons on the frame, each followed by what it does here. */
-  legend(items: Array<{ intents: Intent[]; text: string }>, y = VIEW - 13): void {
+  legend(items: Array<{ intents: Hint[]; text: string }>, y = VIEW - 13): void {
     this.add(this.scene.add.rectangle(0, y - 4, VIEW, 17, 0x0a0618, 0.7).setOrigin(0, 0), this.depth - 0.1);
     const labels = items.map((i) => this.text(0, y, i.text, INK.white, 'tiny', 0));
     const widths = items.map((i, k) => i.intents.length * 8 + 2 + labels[k]!.width);

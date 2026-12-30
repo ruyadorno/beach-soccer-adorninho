@@ -2,60 +2,76 @@ import { Fingers } from './fingers';
 import type { Intent, Intents } from './intents';
 import { GAME_KEYS, type Keys } from './keys';
 import { buttonAt as buttonIn } from './reach';
-import { TOUCH } from '../tuning';
+import type { Thumb } from './thumb';
+import { STICK, TOUCH } from '../tuning';
 
 /** The parts of the frame the inputs need. */
 export interface Pad {
   /** The frame itself: bare leather is the only thing around the buttons that passes a touch on to them. */
   root: HTMLElement;
-  /** The row of action buttons. */
+  /** The row of buttons, and the joystick in it. */
   actions: HTMLElement;
+  stick: HTMLElement;
   /** The play view: a tap on it is a tap for the scene. */
   view?: HTMLElement;
   /** Screen pixels to one design pixel of the frame, as it is laid out now. */
   unit(): number;
 }
 
+/** What a finger is on: the joystick, a button, or nothing. */
+type Spot = Intent | 'stick' | undefined;
+
 /**
- * Wires the three on-screen buttons to the intents, and the keyboard to the keys.
+ * Wires the joystick and the two buttons to the thumb and the intents, and the keyboard to the keys.
  *
- * Touches are tracked per finger, so three fingers can hold three buttons at
- * once, and a thumb can slide from one button to the next without lifting.
+ * Touches are tracked per finger, so one thumb steers while the other kicks. A finger that came
+ * down on the joystick keeps it wherever it goes. The others can slide from one button to the next.
  *
- * A button hears a little further than it looks (`TOUCH.reach`): the gaps in the row, the
- * leather beside it and a strip under it press the nearest button, so a thumb that lands a
+ * Everything hears a little further than it looks (`TOUCH.reach`): the gaps in the row, the
+ * leather beside it and a strip under it are for whatever is nearest, so a thumb that lands a
  * few millimetres off is not a missed kick.
  */
-export function bindInputs(intents: Intents, keys: Keys, { root, actions, view, unit }: Pad): void {
+export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, actions, stick, view, unit }: Pad): void {
   const buttons = Array.from(actions.querySelectorAll<HTMLElement>('[data-intent]'));
 
-  const buttonAt = (x: number, y: number): Intent | undefined => {
+  const spotAt = (x: number, y: number, withStick: boolean): Spot => {
     const u = unit();
-    return buttonIn(
-      x,
-      y,
-      buttons.map((b) => [b.dataset.intent as Intent, b.getBoundingClientRect()] as const),
-      { up: TOUCH.reach.up * u, side: TOUCH.reach.side * u, down: TOUCH.reach.down * u },
-    );
+    const all: Array<readonly [Exclude<Spot, undefined>, DOMRect]> = buttons.map((b) => [b.dataset.intent as Intent, b.getBoundingClientRect()] as const);
+    if (withStick) all.push(['stick', stick.getBoundingClientRect()]);
+    return buttonIn(x, y, all, { up: TOUCH.reach.up * u, side: TOUCH.reach.side * u, down: TOUCH.reach.down * u });
   };
   // Only a touch that began on the row, or on the bare leather of the frame, is for the buttons:
   // one that began on the view, a display or the sound, pause and options buttons never is.
   const forButtons = (target: EventTarget | null): boolean => target === root || (target instanceof Node && actions.contains(target));
+  const land = (id: number, x: number, y: number): void => {
+    const r = stick.getBoundingClientRect();
+    thumb.land(id, x, y, { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }, STICK.reach * unit());
+  };
 
   // Fingers on a touch screen. Every touch event lists all the fingers that are down, so the
   // buttons are read from that list each time and never from a count of who came and who left:
   // a phone that drops a "finger lifted" event (it happens with several fingers at once) is put
-  // right by the very next touch. A finger that began on the row or the leather is followed
-  // wherever it goes.
+  // right by the very next touch.
   const touchEvents = 'ontouchstart' in window;
   const fingers = new Fingers(intents, 'touch');
+  /** Every finger that is down, and whether it steers. */
+  let steering = new Map<number, boolean>();
   const readTouches = (e: TouchEvent): void => {
     const down: Array<[number, Intent | undefined]> = [];
+    const now = new Map<number, boolean>();
     for (const t of Array.from(e.touches)) {
-      if (forButtons(t.target)) {
-        down.push([t.identifier, buttonAt(t.clientX, t.clientY)]);
-      }
+      if (!forButtons(t.target)) continue;
+      const id = t.identifier;
+      const known = steering.get(id);
+      const spot = spotAt(t.clientX, t.clientY, known === undefined);
+      const steers = known ?? spot === 'stick';
+      now.set(id, steers);
+      if (!steers) down.push([id, spot as Intent | undefined]);
+      else if (known) thumb.move(id, t.clientX, t.clientY);
+      else land(id, t.clientX, t.clientY);
     }
+    steering = now;
+    if (thumb.id !== undefined && !now.has(thumb.id) && thumb.id >= 0) thumb.clear();
     fingers.sync(down);
   };
   if (touchEvents) {
@@ -65,23 +81,28 @@ export function bindInputs(intents: Intents, keys: Keys, { root, actions, view, 
   }
 
   // The mouse, a pen, and touch where the browser has no touch events. A pointer that went down
-  // on the button row or the leather is followed until it lifts, wherever it goes.
+  // on the button row or the leather is followed until it lifts, wherever it goes. On the
+  // joystick a pointer goes by a number below nought, which no finger of a touch event has.
   const pointers = new Fingers(intents, 'pointer');
   const tracked = new Set<number>();
+  const mine = (e: PointerEvent): number => -1 - e.pointerId;
   const byTouchEvents = (e: PointerEvent): boolean => touchEvents && e.pointerType === 'touch';
   root.addEventListener('pointerdown', (e) => {
     if (!forButtons(e.target)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const button = buttonAt(e.clientX, e.clientY);
-    if (button || e.target !== root) e.preventDefault();
+    const spot = spotAt(e.clientX, e.clientY, true);
+    if (spot || e.target !== root) e.preventDefault();
     if (byTouchEvents(e)) return;
+    if (spot === 'stick') return land(mine(e), e.clientX, e.clientY);
     tracked.add(e.pointerId);
-    pointers.at(e.pointerId, button);
+    pointers.at(e.pointerId, spot);
   });
   window.addEventListener('pointermove', (e) => {
-    if (tracked.has(e.pointerId)) pointers.at(e.pointerId, buttonAt(e.clientX, e.clientY));
+    thumb.move(mine(e), e.clientX, e.clientY);
+    if (tracked.has(e.pointerId)) pointers.at(e.pointerId, spotAt(e.clientX, e.clientY, false) as Intent | undefined);
   });
   const end = (e: PointerEvent): void => {
+    thumb.lift(mine(e));
     tracked.delete(e.pointerId);
     pointers.lift(e.pointerId);
   };
@@ -112,6 +133,7 @@ export function bindInputs(intents: Intents, keys: Keys, { root, actions, view, 
     pointers.clear();
     tracked.clear();
     intents.releaseAll();
+    thumb.clear();
     keys.clear();
     lit();
   };
@@ -121,12 +143,20 @@ export function bindInputs(intents: Intents, keys: Keys, { root, actions, view, 
     if (document.hidden) letGo();
   });
 
-  // The buttons light up as they are pressed. So do the two that a key stands for: A is yellow's
-  // double tap and S is green's.
+  // The buttons light up as they are pressed, and the stick leans as it is pushed. So they do for
+  // the keys that stand for them.
   const byIntent = new Map(buttons.map((b) => [b.dataset.intent as Intent, b]));
-  const KEY_FOR: Readonly<Record<Intent, string[]>> = { run: ['ShiftLeft', 'ShiftRight'], sea: ['KeyA'], stand: ['KeyS'] };
+  const KEY_FOR: Readonly<Record<Intent, string>> = { pass: 'KeyA', shoot: 'KeyS' };
   const lit = (): void => {
-    for (const [intent, b] of byIntent) b.classList.toggle('down', intents.isDown(intent) || keys.isDown(...KEY_FOR[intent]));
+    for (const [intent, b] of byIntent) b.classList.toggle('down', intents.isDown(intent) || keys.isDown(KEY_FOR[intent]));
+    const arrows = keys.stick();
+    const long = Math.max(1, Math.hypot(arrows.x, arrows.y));
+    const held = thumb.id !== undefined;
+    stick.style.setProperty('--jx', String(held ? thumb.x : arrows.x / long));
+    stick.style.setProperty('--jy', String(held ? thumb.y : arrows.y / long));
+    stick.classList.toggle('down', held || arrows.x !== 0 || arrows.y !== 0);
+    stick.classList.toggle('rim', held ? thumb.rim : arrows.sprint);
   };
   intents.onChange(lit);
+  thumb.onChange(lit);
 }

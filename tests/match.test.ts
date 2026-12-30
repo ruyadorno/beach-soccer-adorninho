@@ -80,12 +80,36 @@ describe('kicking', () => {
 
   it('picks the kick from the height of the ball', () => {
     const m = alone();
-    const at = (z: number, power: number): string => {
+    const at = (z: number, special: boolean): string => {
       m.ball.z = z;
       m.ball.vz = 0;
-      return m.kindOf({ do: 'shoot', power, tilt: 0 });
+      return m.kindOf({ do: 'shoot', power: 0.7, tilt: 0, special });
     };
-    expect([at(0, 0.5), at(20, 0.5), at(45, 0.1), at(45, 0.8)]).toEqual(['shoot', 'volley', 'head', 'bike']);
+    expect([at(0, false), at(20, false), at(45, false), at(45, true)]).toEqual(['shoot', 'volley', 'head', 'bike']);
+  });
+
+  /** A tap, and a second press `gap` seconds after it went. */
+  const twice = (act: 'pass' | 'shoot', mx: number, gap = 0.08): { m: Match; kinds: Array<string | undefined>; top: number } => {
+    const m = alone(5);
+    let top = 0;
+    const heard = until(m, 1.3, (t) => ({ ...STILL, mx, act: t < 0.01 ? { do: act, power: 0.1, tilt: 0, tap: true } : t >= gap && t < gap + DT - 1e-6 ? { do: act, power: 0.72, tilt: 0, special: true } : undefined }), () => {
+      m.men[2].x = 20;
+      m.men[3].x = 60;
+      top = Math.max(top, m.ball.z);
+    });
+    return { m, kinds: heard.filter((e) => e.what === 'kick').map((e) => e.kind), top };
+  };
+  it('turns a tap into a bicycle or a volley when the second press comes in time', () => {
+    expect(twice('shoot', 0).kinds[0]).toBe('bike');
+    expect(twice('shoot', 1).kinds[0]).toBe('volley');
+  });
+  it('turns a pass into a lob over everybody', () => {
+    expect(twice('pass', 0).top).toBeGreaterThan(50);
+    expect(until(alone(5), 0.6, (t) => (t < 0.01 ? { ...STILL, act: { do: 'pass', power: 0.1, tilt: 0 } } : STILL)).length).toBeGreaterThan(0);
+  });
+  it('lets a tap go by itself when no second press comes, and ignores one that is late', () => {
+    expect(twice('shoot', 1, 0.3).kinds[0]).toBe('shoot');
+    expect(twice('shoot', 1, 0.3).kinds).toHaveLength(1);
   });
 
   it('sends a pass where his teammate will be', () => {
@@ -158,8 +182,8 @@ describe('winning it back', () => {
 });
 
 describe('a whole match', () => {
-  const play = (seed: number): { m: Match; heard: MatchEvent[]; loosest: number } => {
-    const m = new Match({ people, seed, auto: true });
+  const play = (seed: number, seconds?: number): { m: Match; heard: MatchEvent[]; loosest: number } => {
+    const m = new Match({ people, seed, seconds, auto: true });
     const heard: MatchEvent[] = [];
     let loose = 0;
     let loosest = 0;
@@ -192,7 +216,7 @@ describe('a whole match', () => {
     expect([again.score, again.t, again.ball.x]).toEqual([all[2]!.m.score, all[2]!.m.t, all[2]!.m.ball.x]);
   });
   it('gives one more minute on a draw, where the next goal wins', () => {
-    const drawn = all.filter(({ m }) => m.golden);
+    const drawn = Array.from({ length: 6 }, (_, i) => play(i + 1, 12)).filter(({ m }) => m.golden);
     expect(drawn.length).toBeGreaterThan(0);
     for (const { m } of drawn) expect(Math.abs(m.score[0] - m.score[1])).toBeLessThanOrEqual(1);
   });

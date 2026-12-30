@@ -10,7 +10,7 @@ import { STR } from '../strings';
 import { hud } from '../ui/hud';
 import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
-import { howTo } from '../views/howTo';
+import { PAGES, howTo } from '../views/howTo';
 import { Figure, type Sheets } from '../views/people';
 import { INK, Layer } from '../views/ui';
 import { MATCH, PITCH } from '../tuning';
@@ -29,6 +29,7 @@ export class TitleScene extends Phaser.Scene {
   private cursor!: Phaser.GameObjects.BitmapText;
   private menu!: Layer;
   private how?: Layer;
+  private page = 0;
   private selected = 0;
   private t = 0;
 
@@ -57,8 +58,8 @@ export class TitleScene extends Phaser.Scene {
     this.menu.text(126, 138, STR.title.poc, INK.pink, 'tiny');
     this.menu.text(VIEW / 2, 214, SHOWN_ADDRESS, INK.white, 'tiny');
     this.menu.legend([
-      { intents: ['sea', 'stand'], text: STR.title.choose },
-      { intents: ['run'], text: STR.title.ok },
+      { intents: ['stick'], text: STR.title.choose },
+      { intents: ['pass', 'shoot'], text: STR.title.ok },
     ]);
     hud.set({ score: 0, period: 1, goals: [0, 0], time: MATCH.seconds });
     freshMenu();
@@ -79,7 +80,7 @@ export class TitleScene extends Phaser.Scene {
 
     const { step, ok } = readMenu();
     if (this.how) {
-      if (ok) this.closeHow();
+      if (ok) this.turnPage();
       return;
     }
     if (step !== 0) {
@@ -92,15 +93,17 @@ export class TitleScene extends Phaser.Scene {
     if (ITEMS[this.selected] === 'play') this.scene.start('Match');
     else {
       this.menu.setVisible(false);
-      this.how = howTo(this);
+      this.page = 0;
+      this.how = howTo(this, 0);
     }
   }
 
-  private closeHow(): void {
+  private turnPage(): void {
     sfx('confirm');
     this.how?.destroy();
-    this.how = undefined;
-    this.menu.setVisible(true);
+    this.page++;
+    this.how = this.page < PAGES ? howTo(this, this.page) : undefined;
+    this.menu.setVisible(!this.how);
   }
 
   private paint(): void {

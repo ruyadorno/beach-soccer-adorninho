@@ -6,10 +6,10 @@ import { STR } from '../strings';
 import { hud } from './hud';
 import { computeLayout, isSidewaysPhone } from './layout';
 
-const ARROWS = {
-  run: 'M-14 -34 L-48 0 L-14 34 M14 -34 L48 0 L14 34',
-  sea: 'M-40 -20 L0 20 L40 -20',
-  stand: 'M-40 20 L0 -20 L40 20',
+/** What is engraved on the two buttons: a ball going to a mate, and a ball going hard at the goal. */
+const MARKS = {
+  pass: '<circle cx="-34" cy="16" r="13"/><path d="M-12 4 Q14 -30 44 -4 M24 -10 L46 -2 L48 -26"/>',
+  shoot: '<path d="M-52 -14 H-22 M-58 6 H-24 M-52 26 H-22"/><circle cx="20" cy="6" r="25"/><path d="M20 -8 L33 2 L28 17 H12 L7 2 Z"/>',
 } as const;
 
 const ICONS = {
@@ -32,6 +32,8 @@ export interface Frame {
   unit(): number;
   view: HTMLElement;
   actions: HTMLElement;
+  /** The blue joystick, at the left of the row. */
+  stick: HTMLElement;
   sound: HTMLButtonElement;
   pause: HTMLButtonElement;
   options: HTMLButtonElement;
@@ -54,13 +56,17 @@ export function setupFrame(): Frame {
   }
   hud.attach(document);
 
-  for (const b of frame.querySelectorAll<HTMLElement>('.act')) {
-    const intent = b.dataset.intent as keyof typeof ARROWS;
+  for (const b of frame.querySelectorAll<HTMLElement>('[data-intent]')) {
+    const intent = b.dataset.intent as keyof typeof MARKS;
     b.setAttribute('aria-label', STR.buttons[intent]);
     b.innerHTML =
       '<span class="ring"></span><span class="plunger"></span>' +
-      `<svg class="arrow" viewBox="-70 -55 140 110" aria-hidden="true"><path class="lo" d="${ARROWS[intent]}"/><path class="hi" d="${ARROWS[intent]}"/></svg>`;
+      `<svg class="arrow" viewBox="-70 -55 140 110" aria-hidden="true"><g class="lo">${MARKS[intent]}</g><g class="hi">${MARKS[intent]}</g></svg>`;
   }
+  const stick = $<HTMLElement>('#stick');
+  stick.setAttribute('aria-label', STR.buttons.stick);
+  const way = (turn: number): string => `<path transform="rotate(${turn})" d="M-9 -40 L0 -49 L9 -40"/>`;
+  stick.innerHTML = `<span class="ring"></span><span class="well"></span><svg class="ways" viewBox="-60 -60 120 120" aria-hidden="true">${[0, 90, 180, 270].map(way).join('')}</svg><span class="shaft"></span><span class="knob"></span>`;
 
   const sound = $<HTMLButtonElement>('#b-sound');
   const pause = $<HTMLButtonElement>('#b-pause');
@@ -131,5 +137,5 @@ export function setupFrame(): Frame {
   document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault());
 
-  return { root: frame, unit: () => unit, view: $<HTMLElement>('#view'), actions: $<HTMLElement>('#actions'), sound, pause, options, setSoundIcon, setPauseIcon };
+  return { root: frame, unit: () => unit, view: $<HTMLElement>('#view'), actions: $<HTMLElement>('#actions'), stick, sound, pause, options, setSoundIcon, setPauseIcon };
 }
