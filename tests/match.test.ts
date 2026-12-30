@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import { type Order, STILL } from '../src/game/man';
+import { Match, type MatchEvent } from '../src/game/match';
+import { ADORNINHO, BIA, BOARDS, JAMANTA, TRANCA, boardFor } from '../src/game/squads';
+import { MATCH, PITCH } from '../src/tuning';
+
+const DT = 1 / 60;
+const people = [ADORNINHO, TRANCA, BIA, JAMANTA] as const;
+
+/** A match past its kick-off, with everybody but Adorninho far out of the way. */
+function alone(seed = 1): Match {
+  const m = new Match({ people, seed });
+  while (m.phase !== 'play') m.step(DT);
+  return m;
+}
+const clearOff = (m: Match): void => {
+  m.men[1].x = 40;
+  m.men[2].x = 20;
+  m.men[3].x = 60;
+};
+const until = (m: Match, seconds: number, order: Order | ((t: number) => Order), each?: () => void): MatchEvent[] => {
+  const out: MatchEvent[] = [];
+  for (let t = 0; t < seconds; t += DT) {
+    m.step(DT, typeof order === 'function' ? order(t) : order);
+    out.push(...m.take());
+    each?.();
+  }
+  return out;
+};
+
+describe('running with the ball', () => {
+  it('keeps the ball moving on and never pulls it back to him', () => {
+    for (const sprint of [false, true]) {
+      const m = alone();
+      let was = m.ball.x;
+      let gapMost = 0;
+      until(m, 3, { ...STILL, mx: 1, sprint }, () => {
+        clearOff(m);
+        expect(m.ball.x).toBeGreaterThan(was - 0.05);
+        was = m.ball.x;
+        gapMost = Math.max(gapMost, m.ball.x - m.hero.x);
+      });
+      expect(m.owner).toBe(m.hero);
+      expect(gapMost).toBeGreaterThan(14);
+      expect(gapMost).toBeLessThan(40);
+    }
+  });
+
+  it('keeps it through a turn, and through every other way he can go', () => {
+    const ways: Array<[number, number]> = [[-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]];
+    for (const [mx, my] of ways) {
+      const m = alone(4);
+      until(m, 1, { ...STILL, mx: 1 }, () => clearOff(m));
+      until(m, 0.9, { ...STILL, mx, my }, () => clearOff(m));
+      expect(m.owner, `${mx},${my}`).toBe(m.hero);
+    }
+  });
+});
+
+describe('kicking', () => {
+  const shootFrom = (x: number, power: number, tilt = 0, seed = 1): Match => {
+    const m = alone(seed);
+    m.hero.x = x;
+    m.hero.y = PITCH.mid;
+    Object.assign(m.ball, { x: x + 12, y: PITCH.mid, z: 0, vx: 0, vy: 0, vz: 0 });
+    until(m, 0.02, { ...STILL, act: { do: 'shoot', power, tilt } }, () => clearOff(m));
+    until(m, 2.2, STILL, () => clearOff(m));
+    return m;
+  };
+
+  it('scores from near with a well held shot, and is worth its points', () => {
+    const scored = [1, 2, 3, 4, 5, 6].map((seed) => shootFrom(600, 0.65, 0, seed)).filter((m) => m.score[0] === 1);
+    expect(scored.length).toBeGreaterThanOrEqual(5);
+    expect(scored[0]!.points).toBe(MATCH.points.goal);
+  });
+
+  it('makes a tap a short, slow shot', () => {
+    expect(shootFrom(420, 0.05).score[0]).toBe(0);
+  });
+
+  it('picks the kick from the height of the ball', () => {
+    const m = alone();
+    const at = (z: number, power: number): string => {
+      m.ball.z = z;
+      m.ball.vz = 0;
+      return m.kindOf({ do: 'shoot', power, tilt: 0 });
+    };
+    expect([at(0, 0.5), at(20, 0.5), at(45, 0.1), at(45, 0.8)]).toEqual(['shoot', 'volley', 'head', 'bike']);
+  });
+
+  it('sends a pass where his teammate will be', () => {
+    let got = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const m = alone(seed);
+      m.men[2].x = 40;
+      m.men[3].x = 60;
+      until(m, 0.02, { ...STILL, act: { do: 'pass', power: 0.05, tilt: 0 } });
+      until(m, 2, STILL, () => {
+        m.men[2].x = 40;
+        m.men[3].x = 60;
+        if (m.owner === m.men[1]) got |= 1 << seed;
+      });
+    }
+    expect(got.toString(2).replaceAll('0', '').length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('bends the ball with the lanes for a moment after', () => {
+    const y = (bend: number): number => {
+      const m = alone(2);
+      until(m, 0.02, { ...STILL, act: { do: 'shoot', power: 0.7, tilt: 0 } }, () => clearOff(m));
+      until(m, 0.6, { ...STILL, bend }, () => clearOff(m));
+      return m.ball.y;
+    };
+    expect(y(1) - y(-1)).toBeGreaterThan(20);
+  });
+
+  it('strikes a ball in the air when the press came a little before it', () => {
+    const m = alone(3);
+    m.owner = undefined;
+    Object.assign(m.ball, { x: m.hero.x + 60, y: m.hero.y, z: 40, vx: -90, vy: 0, vz: 90 });
+    const heard = until(m, 1, (t) => (t < 0.01 ? { ...STILL, act: { do: 'shoot', power: 0.6, tilt: 0 } } : STILL), () => clearOff(m));
+    expect(heard.some((e) => e.what === 'kick' && e.kind !== 'shoot')).toBe(true);
+  });
+});
+
+describe('winning it back', () => {
+  const facing = (seed: number, shield: boolean): Match => {
+    const m = alone(seed);
+    const [hero, , rival] = m.men;
+    m.owner = undefined;
+    rival.x = hero.x + 26;
+    rival.y = hero.y;
+    Object.assign(m.ball, { x: rival.x + (shield ? 11 : -12), y: hero.y, z: 0, vx: 0, vy: 0, vz: 0 });
+    m.owner = rival;
+    m.t += 5;
+    return m;
+  };
+  it('pokes a ball that is near', () => {
+    const m = facing(2, false);
+    const heard = until(m, 0.3, (t) => (t < 0.01 ? { ...STILL, act: { do: 'poke' } } : STILL));
+    expect(heard.some((e) => e.what === 'steal')).toBe(true);
+  });
+  it('calls a foul on a slide that meets the man before the ball, and gives him the free kick', () => {
+    let fouls = 0;
+    for (let seed = 1; seed < 8; seed++) {
+      const m = facing(seed, true);
+      m.men[2].x = m.hero.x + 20;
+      m.ball.x = m.men[2].x + 24;
+      const heard = until(m, MATCH.foul + 0.6, (t) => (t < 0.01 ? { ...STILL, act: { do: 'slide' } } : STILL));
+      if (heard.some((e) => e.what === 'fall')) {
+        fouls++;
+        expect(heard.some((e) => e.what === 'whistle')).toBe(true);
+        expect(m.phase).toBe('play');
+      }
+    }
+    expect(fouls).toBeGreaterThan(3);
+  });
+});
+
+describe('a whole match', () => {
+  const play = (seed: number): { m: Match; heard: MatchEvent[]; loosest: number } => {
+    const m = new Match({ people, seed, auto: true });
+    const heard: MatchEvent[] = [];
+    let loose = 0;
+    let loosest = 0;
+    for (let i = 0; i < 60 * 330 && m.phase !== 'over'; i++) {
+      m.step(DT);
+      heard.push(...m.take());
+      loose = m.phase === 'play' && !m.owner ? loose + DT : 0;
+      loosest = Math.max(loosest, loose);
+      for (const v of [m.ball.x, m.ball.y, m.ball.z, ...m.men.flatMap((p) => [p.x, p.y])]) if (!Number.isFinite(v)) throw new Error('lost');
+    }
+    return { m, heard, loosest };
+  };
+  const all = Array.from({ length: 12 }, (_, i) => play(i + 1));
+
+  it('always ends, and the ball is never left lying where nobody goes', () => {
+    for (const { m, loosest } of all) {
+      expect(m.phase).toBe('over');
+      expect(loosest).toBeLessThan(6);
+    }
+  });
+  it('has goals at both ends, shots, and kicks in the air', () => {
+    const goals = all.reduce((n, { m }) => [n[0]! + m.score[0], n[1]! + m.score[1]], [0, 0]);
+    expect(goals[0]).toBeGreaterThan(4);
+    expect(goals[1]).toBeGreaterThan(2);
+    const kinds = new Set(all.flatMap(({ heard }) => heard.map((e) => e.kind)));
+    for (const k of ['shoot', 'volley', 'flick', 'bike', 'head']) expect(kinds, k).toContain(k);
+  });
+  it('plays the same match again from the same seed', () => {
+    const again = play(3).m;
+    expect([again.score, again.t, again.ball.x]).toEqual([all[2]!.m.score, all[2]!.m.t, all[2]!.m.ball.x]);
+  });
+  it('gives one more minute on a draw, where the next goal wins', () => {
+    const drawn = all.filter(({ m }) => m.golden);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const { m } of drawn) expect(Math.abs(m.score[0] - m.score[1])).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('the boards under the stand', () => {
+  it('uses all seven before one comes back', () => {
+    expect(new Set(Array.from({ length: 7 }, (_, i) => boardFor(i + 3))).size).toBe(7);
+    expect(new Set(Array.from({ length: 7 }, (_, i) => boardFor(i))).size).toBe(BOARDS.length);
+    expect(boardFor(7)).toBe(boardFor(0));
+  });
+});

@@ -10,6 +10,7 @@ ground at 0, z is toward the viewer's side of the body. The pelvis sits at `root
 """
 import math
 import numpy as np
+from PIL import Image
 from sdf import Scene, finish, hx
 
 
@@ -587,9 +588,34 @@ def face(im, S, matpx, info, shift=0.0):
 
 
 def sprite(outfit='office', pose=None, ss=4, shift=0.0):
-    """One 64x64 frame. `shift` slides the figure sideways inside the frame, in pixels."""
+    """One 64x64 frame. `shift` slides the figure sideways inside the frame, in pixels.
+
+    A pose with a `roll` is posed standing and then turned over backwards by that many degrees about his hips,
+    head, face and all: the bicycle kick. Leaning the body alone leaves the head upright."""
     S, ov, info = build(outfit, pose)
-    out, matpx, dpx = S.render(W, H, X0 - shift, Y0, ss=ss, overrides=ov)
+    roll = math.radians((pose or {}).get('roll', 0.0))
+    if not roll:
+        out, matpx, dpx = S.render(W, H, X0 - shift, Y0, ss=ss, overrides=ov)
+        im = finish(S, out, matpx, dpx, self_lines={'hair': 1.6})
+        face(im, S, matpx, info, shift)
+        return im
+    px, py = pose['root']
+    out, matpx, dpx = S.render(W, H, X0, Y0, ss=ss, overrides=ov, roll=roll, pivot=(px, py))
     im = finish(S, out, matpx, dpx, self_lines={'hair': 1.6})
-    face(im, S, matpx, info, shift)
+    # The face is painted on him standing, then each pixel of the turned head looks up what was painted there.
+    _, flat, _ = S.render(W, H, X0, Y0, ss=2, overrides=ov)
+    paint = Image.new('RGBA', (W, H))
+    face(paint, S, flat, info)
+    src, dst = paint.load(), im.load()
+    skin = {S.matnames.index(k) for k in ('skin', 'blush', 'beard')}
+    c, s = math.cos(roll), math.sin(roll)
+    for y in range(H):
+        for x in range(W):
+            if matpx[y, x] not in skin:
+                continue
+            dx, dy = x + 0.5 + X0 - px, Y0 + H - y - 0.5 - py
+            ax, ay = px + dx * c + dy * s, py - dx * s + dy * c
+            i, j = int(math.floor(ax - X0)), int(math.floor(Y0 + H - ay))
+            if 0 <= i < W and 0 <= j < H and src[i, j][3]:
+                dst[x, y] = src[i, j]
     return im

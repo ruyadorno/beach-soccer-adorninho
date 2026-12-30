@@ -1,0 +1,614 @@
+import { BALL, CARRY, GOAL, HELP, KICK, MATCH, PACE, PASS, PITCH, RIVALS, STEAL } from '../tuning';
+import { type Ball, landing, newBall, speedOf, stepBall, travel } from './ball';
+import { Brain } from './brain';
+import { type Act, Man, type Order, type Person, STILL } from './man';
+import { type Rng, clamp, either, lerp, seeded } from './rng';
+
+export type Phase = 'kickoff' | 'play' | 'goal' | 'foul' | 'over';
+export type KickKind = 'shoot' | 'volley' | 'head' | 'bike' | 'flick';
+
+/** What the picture and the sound need to hear about. */
+export interface MatchEvent {
+  what: 'kick' | 'touch' | 'land' | 'board' | 'post' | 'net' | 'splash' | 'goal' | 'whistle' | 'steal' | 'slide' | 'block' | 'fall' | 'end' | 'golden';
+  x: number;
+  y: number;
+  hard: number;
+  kind?: KickKind;
+}
+
+type Kick = Extract<Act, { do: 'pass' | 'shoot' }>;
+
+/** From the start of each kick to the foot meeting the ball, and how far into the pictures it starts. */
+const SWING: Readonly<Record<KickKind, { wait: number; from: number }>> = {
+  shoot: { wait: KICK.swing, from: 0.04 },
+  volley: { wait: KICK.swing, from: 0.05 },
+  flick: { wait: 0.08, from: 0.02 },
+  head: { wait: 0.09, from: 0.01 },
+  bike: { wait: 0.19, from: 0.035 },
+};
+/** Higher than this nobody reaches it. */
+const TOO_HIGH = 64;
+/** How close two people can stand. */
+const APART = 17;
+
+export interface MatchSetup {
+  /** Adorninho first, then who plays with him, then the two rivals. */
+  people: readonly [Person, Person, Person, Person];
+  seed: number;
+  seconds?: number;
+  /** Let the game play Adorninho as well. */
+  auto?: boolean;
+}
+
+/**
+ * One match, with no picture and no sound: four people, a ball and a clock. The same seed and the
+ * same orders always play the same match.
+ */
+export class Match {
+  readonly men: readonly [Man, Man, Man, Man];
+  readonly ball: Ball = newBall(PITCH.length / 2, PITCH.mid);
+  /** Whoever has the ball at his feet. */
+  owner?: Man;
+  phase: Phase = 'kickoff';
+  /** Seconds into the phase. */
+  since = 0;
+  /** Seconds of the match so far, waves and all, and seconds left to play. */
+  t = 0;
+  left: number;
+  golden = false;
+  score: [number, number] = [0, 0];
+  points = 0;
+  /** The last goal, for whoever wants to shout about it. */
+  last?: { side: 0 | 1; by: Man; kind: KickKind; own: boolean };
+  /** Who struck the ball last, how and when. */
+  struck?: { by: Man; kind: KickKind; at: number; act: Kick['do'] };
+  /** Adorninho wants the ball, or wants his teammate to shoot. */
+  asked?: { act: Kick['do']; at: number };
+  readonly rng: Rng;
+  private readonly brains: Brain[];
+  private readonly auto: boolean;
+  private events: MatchEvent[] = [];
+  private swinging?: { by: Man; act: Kick; kind: KickKind; in: number };
+  private early?: { by: Man; act: Kick; until: number };
+  private trying = new Map<Man, { act: 'poke' | 'slide'; at: number; done: boolean; dx: number; dy: number }>();
+  private phaseT = 0;
+  private touches = 0;
+  private heading: [number, number] = [0, 0];
+  private toKick: 0 | 1 = 0;
+  private hurt?: Man;
+  private ownedSince = 0;
+
+  constructor(setup: MatchSetup) {
+    const [a, b, c, d] = setup.people;
+    this.men = [new Man(a, 0, 0, 0, 1), new Man(b, 0, 0, 0, 1), new Man(c, 1, 0, 0, -1), new Man(d, 1, 0, 0, -1)];
+    this.rng = seeded(setup.seed);
+    this.left = setup.seconds ?? MATCH.seconds;
+    this.auto = setup.auto ?? false;
+    this.brains = this.men.map((m) => new Brain(this, m));
+    this.lineUp(0);
+  }
+
+  get hero(): Man {
+    return this.men[0];
+  }
+
+  /** True when a double tap is a kick and not a challenge: his side has the ball, or it is there to be struck. */
+  get attacking(): boolean {
+    if (this.owner) return this.owner.side === 0;
+    if (this.struck?.by === this.hero && this.t - this.struck.at < 0.5) return true;
+    return this.toBall(this.hero) < 95 && !(this.struck?.by.side === 1 && speedOf(this.ball) > 170);
+  }
+
+  mateOf(m: Man): Man {
+    return this.men[m.side * 2 + (this.men[m.side * 2] === m ? 1 : 0)]!;
+  }
+
+  rivalsOf(m: Man): readonly Man[] {
+    return m.side === 0 ? this.men.slice(2) : this.men.slice(0, 2);
+  }
+
+  /** The goal line he shoots at, and the one he guards. */
+  goalFor(m: Man): number {
+    return m.way > 0 ? PITCH.length : 0;
+  }
+  homeOf(m: Man): number {
+    return m.way > 0 ? 0 : PITCH.length;
+  }
+
+  toBall(m: Man): number {
+    return Math.hypot(this.ball.x - m.x, this.ball.y - m.y);
+  }
+
+  /** The events since this was last asked. */
+  take(): MatchEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  private tell(what: MatchEvent['what'], hard = 0, at: { x: number; y: number } = this.ball, kind?: KickKind): void {
+    this.events.push({ what, x: at.x, y: at.y, hard, kind });
+  }
+
+  // ------------------------------------------------------------------ the clock
+
+  private enter(phase: Phase): void {
+    this.phase = phase;
+    this.since = 0;
+  }
+
+  private lineUp(side: 0 | 1): void {
+    this.toKick = side;
+    const mid = PITCH.length / 2;
+    const kicker = this.men[side * 2]!;
+    for (const m of this.men) {
+      const first = this.men[m.side * 2] === m;
+      m.x = mid - m.way * (m === kicker ? 13 : first ? 112 : m.side === side ? 62 : 215);
+      m.y = m === kicker ? PITCH.mid : first ? PITCH.mid - 14 : m.side === side ? PITCH.mid + 36 : PITCH.mid + 4;
+      m.vx = m.vy = m.z = m.vz = 0;
+      m.turn = m.way > 0 ? 0 : 180;
+      m.acting = undefined;
+      m.order = STILL;
+      m.leave = m.wait = 0;
+    }
+    Object.assign(this.ball, newBall(mid, PITCH.mid));
+    this.ball.net = undefined;
+    this.owner = kicker;
+    this.heading = [0, 0];
+    this.touches = 0;
+    this.struck = this.swinging = this.early = this.asked = undefined;
+    this.trying.clear();
+    this.enter('kickoff');
+  }
+
+  /** One step of the match. `order` is what whoever plays Adorninho wants of him. */
+  step(dt: number, order: Order = STILL): void {
+    this.t += dt;
+    this.since += dt;
+    if (this.phase === 'kickoff') {
+      for (const m of this.men) m.order = STILL;
+      if (this.since >= MATCH.kickoff) {
+        this.enter('play');
+        this.ownedSince = this.t;
+        this.tell('whistle', 1);
+      }
+    } else if (this.phase === 'play') {
+      this.left = Math.max(0, this.left - dt);
+      this.orders(dt, order);
+      if (this.left === 0) this.timeUp();
+    } else if (this.phase === 'goal') {
+      for (const m of this.men) {
+        m.order = STILL;
+        // Whoever was on his back when it went in gets up and joins in.
+        if (!m.acting) m.play(m.side === this.last!.side ? 'celebrate' : 'sad', MATCH.goal);
+      }
+      if (this.since >= MATCH.goal) {
+        if (this.golden || this.left === 0) this.finish();
+        else this.lineUp(this.last!.side === 0 ? 1 : 0);
+      }
+    } else if (this.phase === 'foul') this.freeKick();
+
+    for (const m of this.men) this.challenge(m, dt);
+    this.swing(dt);
+    const seen = this.ball;
+    for (const m of this.men) m.step(dt, this.owner === m, seen);
+    this.keepApart();
+    this.moveBall(dt);
+    if (this.phase === 'play') {
+      this.pickUp();
+      this.earlyKick();
+    }
+  }
+
+  private timeUp(): void {
+    // A ball on its way is let finish: the whistle waits for a shot in the air.
+    const flying = this.struck?.act === 'shoot' && this.t - this.struck.at < 1.2 && this.ball.z > 0;
+    if (flying) return;
+    if (this.score[0] === this.score[1] && !this.golden) {
+      this.golden = true;
+      this.left = MATCH.golden;
+      this.tell('golden', 1);
+      this.tell('whistle', 1);
+      this.lineUp(this.toKick === 0 ? 1 : 0);
+      return;
+    }
+    this.finish();
+  }
+
+  private finish(): void {
+    if (this.score[0] - this.score[1] >= 2) this.points += MATCH.points.clear;
+    for (const m of this.men) {
+      m.order = STILL;
+      const won = this.score[m.side] - this.score[1 - m.side]!;
+      if (won !== 0) m.play(won > 0 ? 'celebrate' : 'sad', 60);
+    }
+    this.enter('over');
+    this.tell('whistle', 2);
+    this.tell('end');
+  }
+
+  // ------------------------------------------------------------------ what everybody wants
+
+  private orders(dt: number, order: Order): void {
+    this.men.forEach((m, i) => {
+      m.order = i === 0 && !this.auto ? this.helped(order) : this.brains[i]!.think(dt);
+      const act = m.order.act;
+      if (!act || m.held) return;
+      if (act.do === 'pass' || act.do === 'shoot') this.wantKick(m, act);
+      else this.wantBall(m, act.do);
+    });
+  }
+
+  /**
+   * Three buttons have no way to run slantwise and stop on a row, so running at a ball that is not
+   * his he drifts onto its row. A lane that is pressed always wins.
+   */
+  private helped(order: Order): Order {
+    const { hero, ball } = this;
+    if (!order.help || order.mx === 0 || order.my !== 0 || this.owner?.side === 0) return order;
+    const ahead = (ball.x - hero.x) * Math.sign(order.mx);
+    if (ahead < -6 || ahead > HELP.within) return order;
+    const at = this.owner ? ball.y : landing(ball).y;
+    return { ...order, my: clamp((at - hero.y) / HELP.ease, -HELP.most, HELP.most) };
+  }
+
+  private wantKick(m: Man, act: Kick): void {
+    if (this.swinging?.by === m) return;
+    if (this.owner && this.owner !== m) {
+      // His teammate has it: a pass asks for the ball, a shot tells the other to have a go.
+      if (this.owner.side === m.side) this.asked = { act: act.do, at: this.t };
+      return;
+    }
+    if (this.owner === m || this.canStrike(m, 0)) this.startKick(m, act);
+    else this.early = { by: m, act, until: this.t + KICK.early };
+  }
+
+  private canStrike(m: Man, slack: number): boolean {
+    return this.toBall(m) < KICK.reach - slack && this.ball.z < TOO_HIGH && !this.ball.net;
+  }
+
+  /** A press that came before the ball did: he strikes it as it reaches him. */
+  private earlyKick(): void {
+    const e = this.early;
+    if (!e) return;
+    if (this.t > e.until || e.by.held || (this.owner && this.owner !== e.by)) this.early = undefined;
+    else if (this.owner === e.by || this.canStrike(e.by, 7)) {
+      this.early = undefined;
+      this.startKick(e.by, e.act);
+    }
+  }
+
+  /** The height of the ball picks the kick. */
+  kindOf(act: Kick): KickKind {
+    const z = this.ball.z + this.ball.vz * 0.08;
+    if (z > KICK.over) return act.do === 'shoot' && act.power > 0.4 ? 'bike' : 'head';
+    if (z > KICK.volley) return 'volley';
+    return act.do === 'pass' ? 'flick' : 'shoot';
+  }
+
+  private startKick(m: Man, act: Kick): void {
+    const kind = this.kindOf(act);
+    // Over his head and behind him it goes: he turns his back on the goal first.
+    if (kind === 'bike') m.turn = m.way > 0 ? 180 : 0;
+    if (kind === 'head' && this.ball.z > 42) m.vz = 95;
+    m.play(kind);
+    m.acting!.at = SWING[kind].from;
+    this.swinging = { by: m, act, kind, in: SWING[kind].wait };
+  }
+
+  private swing(dt: number): void {
+    const s = this.swinging;
+    if (!s) return;
+    s.in -= dt;
+    if (s.in > 0) return;
+    this.swinging = undefined;
+    const theirs = this.owner && this.owner !== s.by;
+    if (!theirs && !this.ball.net && this.toBall(s.by) < KICK.reach + 8) this.strike(s.by, s.act, s.kind);
+  }
+
+  private strike(m: Man, act: Kick, kind: KickKind): void {
+    const b = this.ball;
+    const { shot, touch } = m.who.stats;
+    if (act.do === 'shoot') {
+      const line = this.goalFor(m);
+      const away = Math.abs(line - b.x);
+      const atGoal = kind === 'bike' || m.face === m.way;
+      const skill = 1 + (shot - 4) * KICK.perPoint;
+      const pace = lerp(KICK.slow, KICK.fast, act.power) * skill * KICK.air[kind === 'flick' ? 'shoot' : kind];
+      const stray = either(this.rng) * KICK.stray * (1 + (4 - shot) * 0.2) * (0.5 + act.power) * clamp(away / 150, 0.5, 2) * (m.side === 1 ? RIVALS.stray : 1);
+      const dx = atGoal ? line - b.x : m.face * 200;
+      const dy = atGoal ? PITCH.mid + act.tilt * 15 + stray - b.y : act.tilt * 60 + stray;
+      const far = Math.hypot(dx, dy);
+      const time = far / pace;
+      const height = lerp(KICK.low, KICK.high, act.power ** 1.6);
+      b.vx = (dx / far) * pace;
+      b.vy = (dy / far) * pace;
+      b.vz = clamp((height - b.z + 0.5 * BALL.gravity * time * time) / time, -120, KICK.steepest);
+    } else {
+      const mate = this.mateOf(m);
+      const long = act.power >= PASS.long;
+      let time = clamp(Math.hypot(mate.x - b.x, mate.y - b.y) / PASS.speed, PASS.shortest, PASS.longest);
+      if (long) time = Math.min(PASS.longest, time * 1.25);
+      const stray = PASS.stray * (1 + (4 - touch) * 0.25);
+      const x = mate.x + mate.vx * time * 0.85 + m.way * (long ? PASS.ahead : 10) + either(this.rng) * stray;
+      const y = clamp(mate.y + mate.vy * time * 0.7 + act.tilt * 22 + either(this.rng) * stray, PITCH.top, PITCH.bottom - 12);
+      const tx = clamp(x, 16, PITCH.length - 16);
+      b.vx = (tx - b.x) / time;
+      b.vy = (y - b.y) / time;
+      b.vz = (PASS.arrive - b.z + 0.5 * BALL.gravity * time * time) / time;
+    }
+    this.owner = undefined;
+    m.leave = CARRY.after;
+    this.struck = { by: m, kind, at: this.t, act: act.do };
+    this.asked = undefined;
+    this.tell('kick', act.do === 'shoot' ? act.power : 0.2, b, kind);
+  }
+
+  // ------------------------------------------------------------------ taking it off somebody
+
+  private wantBall(m: Man, act: 'poke' | 'slide'): void {
+    if (m.wait > 0 || this.trying.has(m) || this.owner?.side === m.side) return;
+    const b = this.ball;
+    const far = Math.max(1, this.toBall(m));
+    // He goes for the ball when it is near and not behind him, and straight on when it is not.
+    const ahead = (b.x - m.x) * m.face > -10 && far < 75;
+    const [dx, dy] = ahead ? [(b.x - m.x) / far, (b.y - m.y) / far] : [m.face, 0];
+    // A hard shot coming at him: he throws himself in front of it.
+    const incoming = !this.owner && this.struck?.act === 'shoot' && this.struck.by.side !== m.side && (b.vx > 0) === m.way < 0 && speedOf(b) > 140;
+    if (incoming && far < 120) return this.dive(m);
+    this.trying.set(m, { act, at: 0, done: false, dx, dy });
+    if (act === 'poke') {
+      m.play('poke');
+      m.wait = STEAL.poke.wait;
+    } else {
+      m.play('tackle', 0.24);
+      m.turn = dx >= 0 ? 0 : 180;
+      m.vx = dx * STEAL.slide.speed;
+      m.vy = dy * STEAL.slide.speed * 0.7;
+      m.wait = STEAL.slide.wait;
+      this.tell('slide', 1, m);
+    }
+  }
+
+  /** Whoever is back throws himself at a shot. */
+  dive(m: Man): void {
+    if (m.held) return;
+    m.play('save', 0.3);
+    const dy = this.ball.y - m.y;
+    m.vy = clamp(dy * 3.2, -95, 95);
+    m.vx = 0;
+    m.turn = m.way > 0 ? 0 : 180;
+    m.wait = 0.6;
+  }
+
+  private challenge(m: Man, dt: number): void {
+    const c = this.trying.get(m);
+    if (!c) return;
+    c.at += dt;
+    const b = this.ball;
+    const extra = (m.who.stats.steal - 4) * STEAL.perPoint;
+    const victim = this.owner && this.owner.side !== m.side ? this.owner : undefined;
+    if (c.act === 'poke') {
+      if (c.at < STEAL.poke.at) return;
+      this.trying.delete(m);
+      const near = Math.hypot(b.x - m.x - c.dx * 6, b.y - m.y - c.dy * 4) < STEAL.poke.reach + extra && b.z < 20;
+      if (!near || b.net || this.phase !== 'play') return;
+      const between = victim?.order.shield && Math.hypot(victim.x - m.x, victim.y - m.y) < this.toBall(m) + 6;
+      if (between && this.rng() > STEAL.shielded) return;
+      // Whoever has only just won it is not robbed in the same breath.
+      if (victim && this.t - this.ownedSince < STEAL.breath) return;
+      this.win(m, victim, 0.55 + m.who.stats.steal * 0.07);
+      return;
+    }
+    const s = STEAL.slide;
+    if (c.at > s.until) {
+      m.vx *= Math.exp(-7 * dt);
+      m.vy *= Math.exp(-7 * dt);
+      if (!m.held) this.trying.delete(m);
+      return;
+    }
+    if (c.done || c.at < s.from || this.phase !== 'play') return;
+    if (!b.net && this.toBall(m) < s.reach + extra && b.z < 18) {
+      c.done = true;
+      if (victim && Math.hypot(victim.x - m.x, victim.y - m.y) < 18) victim.play('fall', 0.15);
+      this.win(m, victim, 0.25);
+      return;
+    }
+    const hit = this.rivalsOf(m).find((r) => !r.held && r === victim && Math.hypot(r.x - m.x, (r.y - m.y) * 1.3) < STEAL.body);
+    if (hit) {
+      c.done = true;
+      this.foul(hit);
+    }
+  }
+
+  /** The ball is off the one who had it: at the winner's feet, or knocked loose. */
+  private win(m: Man, victim: Man | undefined, keeps: number): void {
+    const b = this.ball;
+    if (victim) victim.leave = 0.5;
+    this.swinging = this.swinging?.by === m ? this.swinging : undefined;
+    this.tell('steal', 1);
+    if (!m.held && this.rng() < keeps) {
+      this.give(m);
+      b.vx = m.face * 45;
+      b.vy *= 0.3;
+      b.vz = 40;
+      return;
+    }
+    this.owner = undefined;
+    const up = m.held ? 1 : 0.7;
+    b.vx = m.face * STEAL.clear * (0.7 + this.rng() * 0.6);
+    b.vy = either(this.rng) * 45;
+    b.vz = 110 * up;
+    this.struck = undefined;
+  }
+
+  private foul(hurt: Man): void {
+    this.hurt = hurt;
+    hurt.play('fall', 0.7);
+    this.owner = undefined;
+    this.swinging = this.early = undefined;
+    this.enter('foul');
+    this.tell('fall', 1, hurt);
+    this.tell('whistle', 1);
+  }
+
+  /** The one who was brought down takes it, and the others give him room. */
+  private freeKick(): void {
+    const h = this.hurt!;
+    for (const m of this.men) {
+      const near = Math.hypot(m.x - h.x, m.y - h.y) < MATCH.room;
+      m.order = m.side !== h.side && near && !m.held ? { ...STILL, mx: Math.sign(m.x - h.x) || -m.way, my: 0 } : STILL;
+    }
+    this.ball.vx *= 0.9;
+    this.ball.vy *= 0.9;
+    if (this.since < MATCH.foul) return;
+    h.acting = undefined;
+    h.turn = h.way > 0 ? 0 : 180;
+    Object.assign(this.ball, { x: h.x + h.way * CARRY.lead, y: h.y, z: 0, vx: 0, vy: 0, vz: 0, afloat: false });
+    this.give(h);
+    for (const r of this.rivalsOf(h)) r.wait = Math.max(r.wait, 0.9);
+    this.enter('play');
+  }
+
+  // ------------------------------------------------------------------ the ball
+
+  private give(m: Man): void {
+    this.owner = m;
+    this.ownedSince = this.t;
+    this.phaseT = 1;
+    this.touches = 0;
+    this.heading = [0, 0];
+    this.early = this.early?.by === m ? this.early : undefined;
+  }
+
+  private moveBall(dt: number): void {
+    const b = this.ball;
+    const s = this.struck;
+    if (!this.owner && s && this.t - s.at < KICK.bend && s.by.order.bend) b.vy += s.by.order.bend * KICK.curl * dt;
+    for (const e of stepBall(b, dt, this.t, this.rng)) this.tell(e.what, e.hard);
+    if (b.net && this.phase === 'play') return this.goal(b.net);
+    if (this.owner) this.carry(this.owner, dt);
+  }
+
+  /**
+   * With the ball: it rolls and hops as the sand says, and he touches it on each time he catches
+   * it, just far enough ahead to meet it again a stride later. It is never pulled back to him.
+   */
+  private carry(o: Man, dt: number): void {
+    const b = this.ball;
+    this.phaseT += dt;
+    if (o.held && o.acting!.move !== 'bike' && o.acting!.move !== 'head') {
+      this.owner = undefined;
+      return;
+    }
+    if (this.toBall(o) > CARRY.lose) {
+      this.owner = undefined;
+      return;
+    }
+    const { mx, my, sprint } = o.order;
+    if ((mx === 0 && my === 0) || this.swinging?.by === o) return;
+    const pace = (sprint ? PACE.sprint : PACE.jog) * o.legs;
+    const long = Math.max(1, Math.hypot(mx, my));
+    const wx = (mx / long) * pace;
+    const wy = (my / long) * pace * (PACE.lane / PACE.jog);
+    const v = Math.max(1, Math.hypot(wx, wy));
+    const [ux, uy] = [wx / v, wy / v];
+    const gap = (b.x - o.x) * ux + (b.y - o.y) * uy;
+    const wide = Math.abs((b.x - o.x) * uy - (b.y - o.y) * ux);
+    const cut = Math.abs(ux - this.heading[0]) + Math.abs(uy - this.heading[1]) > 0.25;
+    const meets = gap <= CARRY.lead + 0.5 && wide < 24 && this.phaseT > 0.2;
+    if (b.z >= 15 || !(meets || (cut && this.toBall(o) < 25))) return;
+    this.heading = [ux, uy];
+    const stride = sprint ? CARRY.stride.sprint : CARRY.stride.jog;
+    this.touches++;
+    const vz = this.touches % 3 === 0 ? CARRY.scoop : CARRY.hop;
+    const f = travel(vz, stride);
+    let nx = o.x + wx * stride + ux * CARRY.lead - b.x;
+    let ny = o.y + wy * stride + uy * CARRY.lead * 0.6 + 1 - b.y;
+    const along = nx * ux + ny * uy;
+    if (along < 8) {
+      nx += ux * (8 - along);
+      ny += uy * (8 - along);
+    }
+    b.vx = nx / f;
+    b.vy = clamp(o.y + wy * stride, PITCH.top, PITCH.bottom) === o.y + wy * stride ? ny / f : 0;
+    b.vz = vz;
+    this.phaseT = 0;
+    // The frame his foot comes through on.
+    o.clock = (6 * (sprint ? 65 : 85)) / 1000;
+    this.tell('touch', vz / 100);
+  }
+
+  /** A loose ball belongs to the first who can bring it down. */
+  private pickUp(): void {
+    const b = this.ball;
+    if (this.owner || b.net) return;
+    const near = this.men.filter((m) => m.leave <= 0 && (!m.held || m.acting!.move === 'save')).toSorted((p, q) => this.toBall(p) - this.toBall(q));
+    for (const m of near) {
+      const saving = m.acting?.move === 'save';
+      const { touch, guard } = m.who.stats;
+      const reach = saving ? 13 + guard * 2.4 : CARRY.take + (this.struck?.act === 'pass' && this.struck.by.side === m.side ? 4 : 0);
+      if (this.toBall(m) > reach) return;
+      if (b.z > (saving ? GOAL.tall : CARRY.chest)) continue;
+      if (this.swinging?.by === m || this.early?.by === m) return;
+      const speed = speedOf(b);
+      if (saving || speed > CARRY.hot + (touch - 4) * CARRY.hotPerPoint) {
+        // Too hot to hold: it comes off him.
+        this.tell('block', speed);
+        b.vx = -b.vx * 0.22;
+        b.vy = either(this.rng) * 60;
+        b.vz = 70 + this.rng() * 60;
+        m.leave = 0.22;
+        this.struck = undefined;
+        return;
+      }
+      if (b.z > CARRY.foot) {
+        if (!m.acting) m.play('chest');
+        b.vx = m.vx * 0.7 + m.face * 14;
+        b.vy = m.vy * 0.7;
+        b.vz = Math.min(b.vz, 20);
+      } else {
+        // The foot takes most of it, and what is left goes on in front of him.
+        b.vx = m.vx * 0.8 + b.vx * 0.12;
+        b.vy = m.vy * 0.8 + b.vy * 0.12;
+        b.vz = Math.min(Math.abs(b.vz) * 0.3, 35);
+      }
+      this.give(m);
+      this.tell('touch', 0.6);
+      return;
+    }
+  }
+
+  private goal(net: 'left' | 'right'): void {
+    const side: 0 | 1 = (net === 'right') === this.men[0].way > 0 ? 0 : 1;
+    const by = this.struck?.by ?? this.owner ?? this.men.filter((m) => m.side === side).toSorted((p, q) => this.toBall(p) - this.toBall(q))[0]!;
+    const kind = this.struck?.kind ?? 'shoot';
+    this.last = { side, by, kind, own: by.side !== side };
+    this.score[side]++;
+    if (side === 0) this.points += MATCH.points.goal + (kind === 'volley' || kind === 'head' || kind === 'bike' ? MATCH.points.air : 0);
+    this.owner = undefined;
+    this.swinging = this.early = undefined;
+    for (const m of this.men) if (!m.held) m.play(m.side === side ? 'celebrate' : 'sad', MATCH.goal);
+    this.enter('goal');
+    this.tell('goal', side === 0 ? 1 : 0);
+  }
+
+  /** Two people cannot stand on the same sand. */
+  private keepApart(): void {
+    for (let i = 0; i < 4; i++) {
+      for (let j = i + 1; j < 4; j++) {
+        const [p, q] = [this.men[i]!, this.men[j]!];
+        const dx = q.x - p.x;
+        const dy = (q.y - p.y) * 1.5;
+        const d = Math.hypot(dx, dy);
+        if (d >= APART) continue;
+        const push = (APART - d) * 0.25;
+        const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [1, 0];
+        p.x -= ux * push;
+        p.y -= uy * push * 0.7;
+        q.x += ux * push;
+        q.y += uy * push * 0.7;
+      }
+    }
+  }
+}

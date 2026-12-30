@@ -66,14 +66,22 @@ def volley(i):
     ][i]
 
 
+def rolled(deg, hips, near, far, **kw):
+    """He is posed standing and turned over backwards by `deg`. Feet are (forward, up, angle) from the hips."""
+    x, y = hips
+    return dict(roll=deg, root=hips, near_foot=(x + near[0], y + near[1], near[2]), far_foot=(x + far[0], y + far[1], far[2]), **kw)
+
+
 def bike(i):
-    """The bicicleta, which is what sand is for."""
+    """The bicicleta, which is what sand is for: over he goes, head and all, and the legs change places in the air."""
     return [
-        dict(pitch=-22, head_pitch=-20, head_tilt=0.2, root=(0, 14.5), near_foot=(-3.0, 3.0, -50), far_foot=(6.5, 8.5, 10), near_arm=(120, 140), far_arm=(100, 130), face='grit'),
-        dict(pitch=-66, head_pitch=-44, root=(0, 21.0), near_foot=(4.0, 12.0, 0), far_foot=(8.5, 28.5, 80), near_arm=(-70, -60), far_arm=(-100, -80), face='grit'),
-        dict(pitch=-98, head_pitch=-70, root=(1.0, 25.0), near_foot=(3.5, 37.5, 120), far_foot=(9.5, 19.0, 40), near_arm=(-100, -90), far_arm=(-120, -100), face='grit'),
-        dict(pitch=-112, head_pitch=-84, root=(1.0, 20.0), near_foot=(-3.0, 32.0, 150), far_foot=(9.0, 22.0, 70), near_arm=(-130, -110), far_arm=(-140, -120), face='grit'),
-        dict(pitch=-86, head_pitch=-60, root=(1.0, 6.0), near_foot=(10.0, 13.0, 50), far_foot=(12.0, 6.0, 40), near_arm=(-150, -120), far_arm=(-60, -20), face='ouch'),
+        rolled(14, (0, 14.0), (-2.0, -11.0, -30), (6.0, -7.0, 0), pitch=-6, near_arm=(110, 140), far_arm=(90, 130), face='grit'),
+        rolled(42, (0, 20.0), (2.0, -12.0, -40), (12.0, -2.0, 60), pitch=-4, near_arm=(60, 100), far_arm=(80, 120), face='grit'),
+        rolled(74, (3.0, 25.0), (7.0, -9.5, -10), (12.4, 3.0, 80), pitch=2, near_arm=(-50, -30), far_arm=(-80, -60), face='grit'),
+        rolled(98, (5.0, 27.0), (12.0, 5.6, 100), (8.0, -8.0, 30), pitch=6, near_arm=(-80, -60), far_arm=(-110, -90), face='grit'),
+        rolled(112, (6.0, 23.0), (9.6, 9.0, 125), (8.0, -9.0, 20), pitch=6, near_arm=(-100, -80), far_arm=(-120, -100), face='grit'),
+        rolled(98, (6.0, 13.0), (11.5, 3.0, 90), (9.0, -7.0, 20), pitch=6, near_arm=(-110, -90), far_arm=(-60, -40), face='grit'),
+        rolled(84, (5.0, 6.2), (9.0, -6.0, 40), (7.0, -9.0, 10), pitch=10, near_arm=(-40, -20), far_arm=(-60, -30), face='ouch'),
     ][i]
 
 
@@ -149,7 +157,7 @@ def whistle(i):
 TURNED = ('idle', 'run', 'sprint', 'carry', 'flick', 'shoot', 'poke')     # drawn in all five turns (cast.TURN): the rest are only ever seen from the side
 ANIMS = {   # frames, pose, milliseconds
     'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65),
-    'carry': (8, carry, 85), 'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (5, bike, 90),
+    'carry': (8, carry, 85), 'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (7, bike, 75),
     'head': (3, head, 90), 'chest': (2, chest, 110), 'tackle': (4, tackle, 90), 'poke': (3, poke, 70), 'mark': (2, mark, 260),
     'fall': (3, fall, 120), 'save': (3, save, 100), 'celebrate': (6, celebrate, 95), 'sad': (2, sad, 400),
 }

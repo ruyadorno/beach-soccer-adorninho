@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { WORDS } from '../src/strings';
+import { formatHud } from '../src/ui/hud';
+
+/** How wide a line is in one of the two bitmap fonts. */
+const font = (name: string): ((s: string) => number) => {
+  const xml = readFileSync(new URL(`../public/assets/fonts/${name}.xml`, import.meta.url), 'utf8');
+  const wide = new Map([...xml.matchAll(/<char id="(\d+)"[^>]*xadvance="(\d+)"/g)].map((m) => [Number(m[1]), Number(m[2])]));
+  return (s) => [...s].reduce((n, c) => {
+    const w = wide.get(c.codePointAt(0)!);
+    if (w === undefined) throw new Error(`${name} has no ${c}`);
+    return n + w;
+  }, 0);
+};
+const arcade = font('arcade');
+const tiny = font('tiny');
+
+describe('the words in every language', () => {
+  for (const [lang, w] of Object.entries(WORDS)) {
+    it(`fits the screen in ${lang}`, () => {
+      for (const s of [w.how.buttons, w.how.keys]) expect(arcade(s), s).toBeLessThan(220);
+      for (const s of [w.how.run, w.how.lanes, w.how.pass, w.how.shoot, w.how.power, w.how.stop]) expect(tiny(s), s).toBeLessThan(184);
+      for (const s of [w.how.move, w.how.keyPass, w.how.keyShoot, w.how.keyPower]) expect(tiny(s), s).toBeLessThan(168);
+      for (const s of [w.title.play, w.title.controls]) expect(arcade(s), s).toBeLessThan(98);
+      for (const s of Object.values(w.match)) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
+      for (const s of [w.match.bicycle, w.match.volley, w.match.header, w.match.own]) expect(arcade(`${s} ADORNINHO`), s).toBeLessThan(236);
+      for (const s of Object.values(w.over)) expect(arcade(s), s).toBeLessThan(176);
+    });
+  }
+});
+
+describe('the displays on the console', () => {
+  it('writes the score, the goals and the clock', () => {
+    expect(formatHud({ score: 2500, period: 1, goals: [2, 1], time: 111.2 })).toEqual({ score: '002500', period: '01', goals: '2-1', time: '152' });
+    expect(formatHud({ score: -5, period: 1, goals: [12, 0], time: 0 })).toEqual({ score: '000000', period: '01', goals: '9-0', time: '000' });
+  });
+});

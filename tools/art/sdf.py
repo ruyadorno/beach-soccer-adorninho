@@ -67,12 +67,20 @@ class Scene:
                 best = np.minimum(best, d)
         return (best, bm) if want_mat else best
 
-    def render(self, w, h, x0, y0, ss=4, light=(-0.45, 0.75, 0.55), overrides=None):
-        """Sprite of w x h pixels. World window: x in [x0, x0+w], y in [y0, y0+h] (y up)."""
+    def render(self, w, h, x0, y0, ss=4, light=(-0.45, 0.75, 0.55), overrides=None, roll=0.0, pivot=(0.0, 0.0)):
+        """Sprite of w x h pixels. World window: x in [x0, x0+w], y in [y0, y0+h] (y up).
+
+        `roll` turns the whole figure in the picture, in radians, about `pivot`, positive onto his back. The
+        light stays where it is."""
+        cr, sr = np.cos(roll), np.sin(roll)
+        light = (light[0] * cr + light[1] * sr, -light[0] * sr + light[1] * cr, light[2])
         W, H = w * ss, h * ss
         xs = x0 + (np.arange(W) + 0.5) / ss
         ys = y0 + h - (np.arange(H) + 0.5) / ss
         X, Y = np.meshgrid(xs, ys)
+        if roll:
+            dx_, dy_ = X - pivot[0], Y - pivot[1]
+            X, Y = pivot[0] + dx_ * cr + dy_ * sr, pivot[1] - dx_ * sr + dy_ * cr
         Z0 = 60.0
         # Only the pixels still in flight are marched, and only those that hit are lit: the same picture as
         # the Escape game's, in a fraction of the time.

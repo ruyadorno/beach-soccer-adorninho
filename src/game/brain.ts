@@ -1,0 +1,191 @@
+import { GOAL, KICK, PITCH, RIVALS } from '../tuning';
+import { landing, speedOf } from './ball';
+import type { Act, Man, Order } from './man';
+import type { Match } from './match';
+import { clamp, either, lerp } from './rng';
+
+/**
+ * How everybody but Adorninho decides. It is simple on purpose: carry it at the goal, shoot from
+ * near, pass under pressure; one goes to the ball and the other minds the goal.
+ *
+ * Nobody sees everything at once. A brain looks up every `RIVALS.think` seconds and lives with
+ * what it saw until the next time.
+ */
+export class Brain {
+  private until = 0;
+  private plan: { x: number; y: number; sprint: boolean; shield: boolean } = { x: 0, y: 0, sprint: false, shield: false };
+  private act?: Act;
+  private lane = 0;
+  private laneFor = 0;
+  private held = 0;
+  /** Seconds before he tries for the ball again. */
+  private tired = 0;
+
+  constructor(
+    private readonly match: Match,
+    private readonly me: Man,
+  ) {}
+
+  think(dt: number): Order {
+    this.until -= dt;
+    this.laneFor -= dt;
+    this.tired -= dt;
+    if (this.laneFor <= 0) {
+      this.lane = either(this.match.rng);
+      this.laneFor = 1.2 + this.match.rng() * 1.6;
+    }
+    this.act = undefined;
+    this.held = this.match.owner === this.me ? this.held + dt : 0;
+    if (this.until <= 0) {
+      this.until = RIVALS.think * (0.8 + this.match.rng() * 0.4);
+      this.decide();
+    }
+    return this.go();
+  }
+
+  /** Legs toward the plan. */
+  private go(): Order {
+    const { me, plan } = this;
+    const dx = plan.x - me.x;
+    const dy = plan.y - me.y;
+    const near = Math.hypot(dx, dy) < 5;
+    const ease = me.side === 1 ? RIVALS.effort : 1;
+    const k = near ? 0 : Math.min(1, Math.hypot(dx, dy) / 14) * ease;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    return { mx: (dx / d) * k, my: clamp((dy / d) * k * 1.3, -1, 1), sprint: plan.sprint && !near, shield: plan.shield, bend: 0, act: this.act };
+  }
+
+  private to(x: number, y: number, sprint = false, shield = false): void {
+    this.plan = { x: clamp(x, -32, PITCH.length + 32), y: clamp(y, PITCH.top + 4, PITCH.bottom), sprint, shield };
+  }
+
+  private decide(): void {
+    const { match: m, me } = this;
+    if (m.owner === me) this.withBall();
+    else if (m.owner?.side === me.side) this.support(m.owner);
+    else if (this.shotComing()) this.stopShot();
+    else if (this.mine()) this.chase();
+    else this.guard();
+  }
+
+  // ------------------------------------------------------------------ with the ball
+
+  private withBall(): void {
+    const { match: m, me } = this;
+    const line = m.goalFor(me);
+    const away = Math.abs(line - me.x);
+    const mate = m.mateOf(me);
+    const nearest = Math.min(...m.rivalsOf(me).map((r) => Math.hypot(r.x - me.x, r.y - me.y)));
+    const ahead = m.rivalsOf(me).filter((r) => (r.x - me.x) * me.way > 0 && (r.x - me.x) * me.way < 70 && Math.abs(r.y - me.y) < 26);
+    const asked = m.asked && m.t - m.asked.at < 1 ? m.asked.act : undefined;
+    const ripe = me.face === me.way && this.held > 0.25;
+
+    if (me.side === 0 && asked === 'pass') this.act = { do: 'pass', power: Math.abs(mate.x - me.x) > 150 ? 0.5 : 0.1, tilt: 0 };
+    else if (ripe && (asked === 'shoot' || (away < RIVALS.shootFrom && m.rng() < lerp(0.6, 0.16, away / RIVALS.shootFrom)))) {
+      const power = clamp(0.35 + away / 360 + either(m.rng) * 0.2, 0.2, 0.95);
+      const gap = this.openCorner();
+      this.act = { do: 'shoot', power, tilt: gap };
+    } else if (ripe && nearest < 34 && this.isOpen(mate) && m.rng() < 0.35) {
+      this.act = { do: 'pass', power: m.rng() < 0.3 ? 0.5 : 0.1, tilt: 0 };
+    }
+    // Round whoever stands in the way, and in toward the goal as it gets near.
+    let y = lerp(PITCH.mid, PITCH.mid + this.lane * 44, clamp((away - 60) / 160, 0, 1));
+    const block = ahead[0];
+    if (block) y = me.y + (block.y > me.y || (block.y === me.y && this.lane > 0) ? -36 : 36);
+    this.to(me.x + me.way * 60, y, !block && nearest > 60 && away > 200 && m.rng() < 0.5);
+  }
+
+  /** Which side of the goal has more room, from -1 to 1. */
+  private openCorner(): number {
+    const { match: m, me } = this;
+    const line = m.goalFor(me);
+    const last = m.rivalsOf(me).toSorted((p, q) => Math.abs(p.x - line) - Math.abs(q.x - line))[0]!;
+    return last.y > PITCH.mid ? -0.9 : 0.9;
+  }
+
+  private isOpen(who: Man): boolean {
+    return this.match.rivalsOf(who).every((r) => Math.hypot(r.x - who.x, r.y - who.y) > 30);
+  }
+
+  // ------------------------------------------------------------------ without it
+
+  /** A teammate has it: ahead of him and in the other lane, to be found. */
+  private support(owner: Man): void {
+    const { match: m, me } = this;
+    const line = m.goalFor(me);
+    const x = owner.x + me.way * (80 + this.lane * 22);
+    const limit = line - me.way * 58;
+    const y = owner.y > PITCH.mid ? PITCH.mid - 30 + this.lane * 12 : PITCH.mid + 30 + this.lane * 12;
+    this.to(me.way > 0 ? Math.min(x, limit) : Math.max(x, limit), y, (x - me.x) * me.way > 50);
+  }
+
+  private shotComing(): boolean {
+    const { match: m, me } = this;
+    const s = m.struck;
+    if (!s || s.act !== 'shoot' || s.by.side === me.side || m.owner) return false;
+    const home = m.homeOf(me);
+    return speedOf(m.ball) > 90 && m.ball.vx * me.way < 0 && Math.abs(me.x - home) < Math.abs(m.ball.x - home) + 4;
+  }
+
+  private stopShot(): void {
+    const { match: m, me } = this;
+    const b = m.ball;
+    const time = (me.x - b.x) / (b.vx || 1);
+    const y = b.y + b.vy * Math.max(0, time);
+    this.to(me.x, y, true);
+    // How soon he sees it, and whether he sees it at all, is his GUARD.
+    if (time < 0.34 + me.who.stats.guard * 0.03 && Math.abs(y - me.y) > 5 && m.rng() < 0.3 + me.who.stats.guard * 0.12) m.dive(me);
+  }
+
+  /** Whether the ball is his to go to, or his teammate's. */
+  private mine(): boolean {
+    const { match: m, me } = this;
+    const mate = m.mateOf(me);
+    const at = m.owner ? m.ball : landing(m.ball);
+    const cost = (p: Man): number => Math.hypot(at.x - p.x, at.y - p.y) / p.legs + (m.struck?.by === p && m.struck.act === 'pass' ? 60 : 0) + (p.held ? 40 : 0);
+    if (m.struck?.act === 'pass' && m.struck.by === mate) return true;
+    // Next to Adorninho he leaves the ball that is clearly the other's.
+    return cost(me) < cost(mate) + (me === m.men[1] ? -8 : 0);
+  }
+
+  private chase(): void {
+    const { match: m, me } = this;
+    const b = m.ball;
+    const owner = m.owner;
+    if (!owner) {
+      const at = landing(b);
+      this.to(at.x - me.way * 3, at.y, true);
+      const high = b.z > KICK.volley && m.toBall(me) < 40;
+      const away = Math.abs(m.goalFor(me) - me.x);
+      if (high && me.leave <= 0 && away < 190 && m.rng() < 0.4) this.act = { do: 'shoot', power: 0.45 + m.rng() * 0.35, tilt: this.openCorner() };
+      return;
+    }
+    // Goal side of the ball, then in.
+    const far = m.toBall(me);
+    const home = m.homeOf(me);
+    this.to(b.x + Math.sign(home - b.x) * (far > 50 ? 16 : 5), b.y, far > 70);
+    if (me.wait > 0 || this.tired > 0) return;
+    const [lo, hi] = RIVALS.tries;
+    if (far < 25) {
+      this.act = { do: 'poke' };
+      this.rest(lo, hi);
+    } else if (far < 46 && far > 26 && m.rng() < RIVALS.slide) {
+      this.act = { do: 'slide' };
+      this.rest(lo, hi);
+    }
+  }
+
+  private rest(lo: number, hi: number): void {
+    this.tired = lo + this.match.rng() * (hi - lo) - this.me.who.stats.steal * 0.08;
+  }
+
+  /** Between the ball and the goal, nearer the goal the nearer the ball is. */
+  private guard(): void {
+    const { match: m, me } = this;
+    const home = m.homeOf(me);
+    const b = m.ball;
+    const out = clamp(Math.abs(b.x - home) * 0.36, 24, 170);
+    const y = PITCH.mid + (b.y - PITCH.mid) * clamp(1.1 - out / 260, 0.35, 0.8);
+    this.to(home + me.way * out, clamp(y, GOAL.from - 6, GOAL.to + 6), Math.abs(me.x - (home + me.way * out)) > 60);
+  }
+}

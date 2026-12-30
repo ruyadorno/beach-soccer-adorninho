@@ -2,11 +2,45 @@
 
 Two-a-side beach soccer with Adorninho, on the same three-button console as [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho).
 
-**Status: design.** There is no game code yet, only mockups and the scripts that draw them.
+**Status: proof of concept.** One match of one period can be played: the Vultures against the Porks, two against two, in English, Portuguese and French. The playoff, the other clubs and people, the album and the rest are still mockups.
 
-![A goal, inside the console](docs/design/clip-console.gif)
+![A bicycle kick in the proof of concept](docs/design/clip-poc.gif)
 
-The rest of the pictures are in [`docs/design/`](docs/design/). The plays in the clips are scripted by hand; they show the intended feel, not a working simulation.
+The clip runs in the game, from a position set up for it. The other pictures in [`docs/design/`](docs/design/) are mockups, and the plays in them are scripted by hand.
+
+## Playing it
+
+```
+npm ci
+npm run dev        # then open the address it prints
+npm run build      # a static page in dist/
+```
+
+| | With the ball | Without it |
+| --- | --- | --- |
+| Blue | Run; hold to sprint; twice to turn round | the same |
+| Yellow, green | Toward the sea, toward the stand | the same |
+| Yellow twice | Pass; hold the second press for a long one | Slide tackle |
+| Green twice | Shoot; hold the second press for power | Poke |
+| Yellow and green | Stop and shield | Stop |
+
+On a keyboard the arrows run in eight directions (twice, or with Shift, to sprint), **A** passes or slides, **S** shoots or pokes, and both are held for power. A gamepad does the same with its stick, its bottom and right buttons, and a shoulder button to sprint. `P` or `Esc` pauses.
+
+A pass pressed while a teammate has the ball asks for it. A kick pressed just before a high ball arrives is struck in the air.
+
+## How it is built
+
+Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.
+
+- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides. The same seed and the same orders always play the same match.
+- `src/tuning.ts`: every speed, distance and timing.
+- `src/input/`: the three buttons (`gestures.ts`), the keyboard and the gamepad (`keys.ts`), and which of them is being used (`controls.ts`).
+- `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.
+- `public/assets/` is painted by `python3 tools/art/export.py`.
+
+`?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho, `&seconds=20` shortens the match and `&seed=3` repeats one. `?board=led` picks the board under the stand (`BOARDS` in `src/game/squads.ts`); otherwise each match has the next of the seven.
+
+Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
 
 ## Drawing the mockups
 
@@ -25,8 +59,10 @@ node tools/art/console_shots.cjs http://localhost:5199/ OUT name=score,period,go
 python3 tools/art/console_clip.py BEFORE AFTER OUT.gif
 ```
 
+What the game itself loads is painted by `python3 tools/art/export.py`.
+
 Adorninho is never drawn in the Roosters' kit: `cast.py` refuses to. Pictures that stand for the game use the Vultures.
 
 ## License
 
-Copyright © 2026 Ruy Adorno. The license files have not been added yet; until they are, all rights are reserved.
+Copyright © 2026 Ruy Adorno. The license files have not been added yet; until they are, all rights are reserved. A build also carries Phaser and fonts from npm, with their notices in `public/THIRD-PARTY-NOTICES.txt`. After a change to what ships, write it again with `node tools/licenses/notices.mjs`.

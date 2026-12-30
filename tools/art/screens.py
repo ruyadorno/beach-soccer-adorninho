@@ -271,7 +271,7 @@ def shot():
     """Winding up in the area: the dots are where it would go if he let go now."""
     h = M('adorninho', 'vultures', 604, 164, 'volley', 1)
     men = [h, M('tranca', 'vultures', 628, 112, 'run', 1), M('jamanta', 'porks', 652, 192, 'mark', 0, -1), M('salvavidas', 'porks', 704, 138, 'save', 0, -1)]
-    im = S.draw(526, 1.0, men, B(620, 165, 20, 5), 0.66, PALETTE['vultures'] + PALETTE['porks'], h, aim=(622, 165, 722, 118, 34))
+    im = S.draw(526, 1.0, men, B(620, 165, 20, 5), 0.66, PALETTE['vultures'] + PALETTE['porks'], h, aim=(622, 165, 722, 118, 34), ad='chita')
     x, y = A.to_view(604, 164, 526)
     d = ImageDraw.Draw(im)
     d.rectangle([x - 16, y + 5, x + 16, y + 9], fill=INK), d.rectangle([x - 15, y + 6, x + 6, y + 8], fill=YEL), d.rectangle([x + 7, y + 6, x + 15, y + 8], fill=(74, 58, 120, 255))
@@ -280,9 +280,9 @@ def shot():
 
 
 def bicycle():
-    h = M('adorninho', 'vultures', 628, 158, 'bike', 2, z=8)
+    h = M('adorninho', 'vultures', 630, 158, 'bike', 3, -1, z=8)
     men = [h, M('tranca', 'vultures', 566, 186, 'celebrate', 1), M('palha', 'foxes', 662, 184, 'run', 1, -1), M('seuze', 'foxes', 706, 140, 'mark', 0, -1)]
-    im = S.draw(530, 1.5, men, B(646, 158, 54, 1), 1.0, PALETTE['vultures'] + PALETTE['foxes'], h, mood='night', trail=[(598, 158, 44), (610, 158, 52), (622, 158, 56), (634, 158, 56)])
+    im = S.draw(530, 1.5, men, B(646, 158, 54, 1), 1.0, PALETTE['vultures'] + PALETTE['foxes'], h, mood='night', trail=[(598, 158, 44), (610, 158, 52), (622, 158, 56), (634, 158, 56)], ad='led')
     scorebug(im, 'vultures', 'foxes', 3, 3, 3, '0:08')
     return im
 
@@ -339,7 +339,7 @@ def sticker(k):
             f.alpha_composite(A.ball(i), (1 + i * 9, 12 - (i == 1) * 6))
         tiny(f, 16, 23, 'X3', INK, True)
     elif k == 'bike':
-        him('bike', 2, 2, 10), f.alpha_composite(A.ball(3), (20, 0))
+        him('bike', 3, 2, 10), f.alpha_composite(A.ball(3), (20, 0))
     elif k == 'volley':
         him('volley', 2, -5, 10), f.alpha_composite(A.ball(3), (20, 5))
     elif k == 'wave':
@@ -536,7 +536,7 @@ def sheet_moves(club='vultures'):
     names = dict(idle='WAITING', run='RUN', sprint='SPRINT', carry='WITH THE BALL', flick='FLICK-UP AND PASS', shoot='SHOT OFF THE SAND', volley='VOLLEY', bike='BICYCLE KICK', head='HEADER',
                  chest='CHEST CONTROL', tackle='SLIDE TACKLE', poke='POKE', mark='MARKING', fall='BROUGHT DOWN', save='LAST MAN SAVE', celebrate='GOAL', sad='GOAL AGAINST')
     ways = {'': '', 'df': ', TOWARD THE SEA', 'f': ', STRAIGHT DOWN', 'db': ', TOWARD THE STAND', 'b': ', STRAIGHT UP'}
-    order = ['run', 'run@df', 'run@f', 'run@db', 'run@b', 'sprint', 'carry', 'carry@df', 'carry@db', ('flick', 'volley'), ('shoot', 'head'), ('bike', 'poke'), ('tackle', 'idle'), ('fall', 'save', 'mark'), ('celebrate', 'chest')]
+    order = ['run', 'run@df', 'run@f', 'run@db', 'run@b', 'sprint', 'carry', 'carry@df', 'carry@db', ('flick', 'volley'), ('shoot', 'head'), 'bike', ('poke', 'idle'), ('tackle', 'mark'), ('fall', 'save'), ('celebrate', 'chest')]
     cw, ch = 62, 78
     out = Image.new('RGBA', (cw * 8 + 12, ch * len(order) + 24), (240, 212, 148, 255))
     d = ImageDraw.Draw(out)
@@ -589,7 +589,7 @@ def sheet_rounds():
     for i, (n, cr, mood, a, b) in enumerate((('LAST SIXTEEN', 0.13, 'noon', 'vultures', 'dolphins'), ('QUARTER-FINAL', 0.40, 'noon', 'vultures', 'capes'), ('SEMI-FINAL', 0.72, 'sunset', 'vultures', 'porks'), ('THE FINAL', 1.0, 'night', 'vultures', 'foxes'))):
         h = M('adorninho', a, 344, 150, 'idle', 0)
         men = [h, M('tranca', a, 318, 184, 'idle', 1), M('duda', b, 384, 142, 'mark', 0, -1), M('lustre', b, 424, 178, 'idle', 0, -1), M('apito', '', 296, 106, 'whistle', 0)]
-        im = S.draw(240, 0.6 + i * 1.0, men, B(360, 151, 0, 1), cr, PALETTE[a] + PALETTE[b], h, mood=mood)
+        im = S.draw(240, 0.6 + i * 1.0, men, B(360, 151, 0, 1), cr, PALETTE[a] + PALETTE[b], h, mood=mood, ad=('painted', 'azulejo', 'sunset', 'led')[i])
         out.paste(im, (i * 244, 14))
         text(out, i * 244 + 120, 3, n, YEL, 'arcade', center=True)
     return out
