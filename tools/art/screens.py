@@ -10,6 +10,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 import cast
+import ads
 import clips
 import clubs
 import crests
@@ -39,7 +40,7 @@ def backdrop(dark=0.62, cam=250, crowd=0.42, mood='noon'):
     return im
 
 
-def script_logo(txt='Adorninho', word='BEACH SOCCER'):
+def script_logo(txt="Adorninho's", word='BEACH SOCCER'):
     """The title in the lettering of the Escape game's."""
     k = 4
     f = ImageFont.truetype(os.path.join(FUGA, 'node_modules/@fontsource/lobster/files/lobster-latin-400-normal.woff'), 42 * k)
@@ -60,42 +61,53 @@ def script_logo(txt='Adorninho', word='BEACH SOCCER'):
     sh = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     sh.paste((30, 8, 40, 150), (0, 0), fat.getchannel('A'))
     out.alpha_composite(sh, (2, 3)), out.alpha_composite(fat)
-    step = 12
+    step = 12 if len(word) < 14 else 9
     x = w // 2 - len(word) * step // 2 + 2
     for i, ch in enumerate(word):
         text(out, x + i * step, 56, ch, WHI, 'arcade', shadow=(58, 16, 56, 255))
     return out
 
 
-def title():
+NAMES = {'en': ("Adorninho's", 'BEACH SOCCER'), 'pt': ('Adorninho', 'E O FUTEBOL DE AREIA'), 'fr': ('Adorninho', 'ET LE FOOT DE PLAGE')}
+MENUS = {'en': ('PLAY', 'PRACTICE', 'STORY', 'TIPS', 'BEST RUNS', 'ALBUM 0/20', 'SHARE', 'CHOOSE'), 'pt': ('JOGAR', 'TREINAR', 'HIST\u00d3RIA', 'DICAS', 'RECORDES', '\u00c1LBUM 0/20', 'COMPARTILHAR', 'ESCOLHER'),
+         'fr': ('JOUER', "S'ENTRA\u00ceNER", 'HISTOIRE', 'CONSEILS', 'RECORDS', 'ALBUM 0/20', 'PARTAGER', 'CHOISIR')}
+
+
+def accented(im, x, y, s, col):
+    """Capitals with their accents over them, which this lettering has only small ones of."""
+    plain = s.replace('\u00d3', 'O').replace('\u00c1', 'A').replace('\u00ce', 'I')
+    text(im, x, y, plain, col, 'arcade')
+    d = ImageDraw.Draw(im)
+    for i, ch in enumerate(s):
+        q = x + text_width(plain[:i], 'arcade') + (1 if i else 0)
+        if ch in '\u00d3\u00c1':
+            d.line([(q + 3, y - 2), (q + 4, y - 3)], fill=col)
+        elif ch == '\u00ce':
+            d.point([(q + 2, y - 2), (q + 3, y - 3), (q + 4, y - 2)], fill=col)
+
+
+def title(lang='en'):
     im = S.draw(258, 0.8, [], None, 0.42)
     S.shade(im, 0.40)
-    lg = script_logo()
+    lg = script_logo(*NAMES[lang])
+    menu = MENUS[lang]
     band = Image.new('RGBA', im.size, (0, 0, 0, 0))
-    ImageDraw.Draw(band).rectangle([38, 60, 201, 75], fill=(26, 12, 48, 215))
+    ImageDraw.Draw(band).rectangle([120 - 98, 60, 120 + 98, 75], fill=(26, 12, 48, 215))
     im.alpha_composite(band)
     im.alpha_composite(lg, (120 - lg.width // 2, 8))
     S.panel(im, 62, 88, 128, 110)
-    for i, w in enumerate(('PLAY', 'PRACTICE', 'STORY', 'TIPS', 'BEST RUNS', 'ALBUM 0/20', 'SHARE')):
-        text(im, 84, 95 + i * 13, w, YEL if i == 0 else WHI, 'arcade')
+    for i, w in enumerate(menu[:7]):
+        accented(im, 84, 95 + i * 13, w, YEL if i == 0 else WHI)
     text(im, 72, 95, '>', YEL, 'arcade')
     tiny(im, 126, 188, 'adorninho.com', DIM, True)
-    him = cast.frame('adorninho', 'foxes', 'sprint', 7)
+    him = cast.frame('adorninho', 'vultures', 'sprint', 7)
     im.alpha_composite(him, (34 - 40, 204 - cast.FEET))
     im.alpha_composite(A.ball(2), (47, 188))
-    S.legend(im, [(['yellow', 'green'], 'CHOOSE'), (['blue'], 'OK')])
+    S.legend(im, [(['yellow', 'green'], menu[7]), (['blue'], 'OK')])
     return im
 
 
-def stars(im, x, y, n):
-    d = ImageDraw.Draw(im)
-    for i in range(5):
-        c = YEL if i < n else (74, 58, 120, 255)
-        X = x + i * 9
-        d.polygon([(X + 3, y), (X + 4, y + 2), (X + 6, y + 2), (X + 5, y + 4), (X + 6, y + 6), (X + 3, y + 5), (X, y + 6), (X + 1, y + 4), (X, y + 2), (X + 2, y + 2)], fill=c)
-
-
-def club_pick(sel='roosters'):
+def club_pick(sel='vultures'):
     im = backdrop(0.80)
     text(im, 120, 7, 'PICK YOUR CLUB', YEL, 'arcade', center=True)
     d = ImageDraw.Draw(im)
@@ -112,11 +124,8 @@ def club_pick(sel='roosters'):
     im.alpha_composite(A.ball(1), (212, 82))
     for i, w in enumerate(k['name'].replace('THE ', 'THE|').split('|')):
         text(im, 195, 101 + i * 10, w, WHI, 'arcade' if text_width(w, 'arcade') < 74 else 'tiny', center=True)
-    im.alpha_composite(crests.crest(sel, 36), (177, 122))
-    tiny(im, 195, 163, 'STRENGTH', DIM, True)
-    stars(im, 173, 173, k['stars'])
-    tiny(im, 120, 200, 'THE STRONGER THE CLUB, THE EASIER THE ROAD', DIM, True)
-    tiny(im, 120, 209, 'A WEAK CLUB PAYS MORE POINTS FOR EVERY WIN', PNK, True)
+    im.alpha_composite(crests.crest(sel), (170, 126))
+    tiny(im, 120, 203, 'PICK THE ONE YOU LIKE: THEY ALL PLAY THE SAME', PNK, True)
     S.legend(im, [(['yellow', 'green'], 'CHOOSE'), (['blue'], 'OK')])
     return im
 
@@ -140,7 +149,7 @@ def bars(im, x, y, stats, step=11, w=9, name=True):
             d.rectangle([x + 28 + k * (w + 1), yy, x + 28 + k * (w + 1) + w - 1, yy + 4], fill=c + (255,))
 
 
-def mate_pick(sel='tranca', club='roosters'):
+def mate_pick(sel='tranca', club='vultures'):
     im = backdrop(0.80)
     text(im, 120, 7, 'PICK A TEAMMATE', YEL, 'arcade', center=True)
     d = ImageDraw.Draw(im)
@@ -167,16 +176,16 @@ def mate_pick(sel='tranca', club='roosters'):
     return im
 
 
-DRAW = ['roosters', 'dolphins', 'whales', 'capes', 'porks', 'opossums', 'saints', 'hounds', 'foxes', 'lions', 'musketeers', 'tophats', 'vultures', 'admirals', 'hawks', 'whirlwinds']
+DRAW = ['vultures', 'dolphins', 'whales', 'capes', 'porks', 'opossums', 'saints', 'hounds', 'foxes', 'lions', 'musketeers', 'tophats', 'vultures', 'admirals', 'hawks', 'whirlwinds']
 
 
-def bracket(stage=1, me='roosters'):
+def bracket(stage=1, me='vultures'):
     """The road to the final. stage: how many rounds are over."""
     im = backdrop(0.84)
     text(im, 120, 6, ('LAST SIXTEEN', 'QUARTER-FINALS', 'SEMI-FINALS', 'THE FINAL')[stage], YEL, 'arcade', center=True)
     d = ImageDraw.Draw(im)
-    won = [DRAW, ['roosters', 'capes', 'porks', 'saints', 'foxes', 'musketeers', 'vultures', 'hawks'], ['roosters', 'porks', 'foxes', 'vultures'], ['roosters', 'vultures']]
-    scores = {0: ['4-2', '3-5', '6-1', '2-1', '5-0', '3-2', '4-3', '2-1'], 1: ['3-1', '2-0', '4-2', '1-3'], 2: ['5-4', '2-6']}
+    won = [DRAW, ['vultures', 'capes', 'porks', 'saints', 'foxes', 'musketeers', 'admirals', 'hawks'], ['vultures', 'porks', 'foxes', 'hawks'], ['vultures', 'foxes']]
+    scores = {0: ['4-2', '3-5', '6-1', '2-1', '5-0', '3-2', '2-3', '2-1'], 1: ['3-1', '2-0', '4-2', '1-3'], 2: ['5-4', '2-6']}
     xs = [4, 42, 76]
     size = 21
     pos = {}
@@ -251,36 +260,36 @@ def scorebug(im, a, b, sa, sb, period, clock):
 
 
 def first_round():
-    h = M('adorninho', 'roosters', 262, 150, 'carry', 7)
-    men = [h, M('tranca', 'roosters', 336, 112, 'run', 3), M('pipa', 'dolphins', 320, 172, 'mark', 0, -1), M('sol', 'dolphins', 372, 140, 'run', 5, -1), M('apito', '', 208, 98, 'run', 2)]
-    im = S.draw(172, 0.5, men, B(280, 151, 9, 1), 0.13, PALETTE['roosters'], h, puffs=[(272, 151, 0.4)])
-    scorebug(im, 'roosters', 'dolphins', 0, 0, 1, '1:47')
+    h = M('adorninho', 'vultures', 262, 150, 'carry', 7)
+    men = [h, M('tranca', 'vultures', 336, 112, 'run', 3), M('pipa', 'dolphins', 320, 172, 'mark', 0, -1), M('sol', 'dolphins', 372, 140, 'run', 5, -1), M('apito', '', 208, 98, 'run', 2)]
+    im = S.draw(172, 0.5, men, B(280, 151, 9, 1), 0.13, PALETTE['vultures'], h, puffs=[(272, 151, 0.4)])
+    scorebug(im, 'vultures', 'dolphins', 0, 0, 1, '1:47')
     return im
 
 
 def shot():
     """Winding up in the area: the dots are where it would go if he let go now."""
-    h = M('adorninho', 'roosters', 604, 164, 'volley', 1)
-    men = [h, M('tranca', 'roosters', 628, 112, 'run', 1), M('jamanta', 'porks', 652, 192, 'mark', 0, -1), M('salvavidas', 'porks', 704, 138, 'save', 0, -1)]
-    im = S.draw(526, 1.0, men, B(620, 165, 20, 5), 0.66, PALETTE['roosters'] + PALETTE['porks'], h, aim=(622, 165, 722, 118, 34))
+    h = M('adorninho', 'vultures', 604, 164, 'volley', 1)
+    men = [h, M('tranca', 'vultures', 628, 112, 'run', 1), M('jamanta', 'porks', 652, 192, 'mark', 0, -1), M('salvavidas', 'porks', 704, 138, 'save', 0, -1)]
+    im = S.draw(526, 1.0, men, B(620, 165, 20, 5), 0.66, PALETTE['vultures'] + PALETTE['porks'], h, aim=(622, 165, 722, 118, 34))
     x, y = A.to_view(604, 164, 526)
     d = ImageDraw.Draw(im)
     d.rectangle([x - 16, y + 5, x + 16, y + 9], fill=INK), d.rectangle([x - 15, y + 6, x + 6, y + 8], fill=YEL), d.rectangle([x + 7, y + 6, x + 15, y + 8], fill=(74, 58, 120, 255))
-    scorebug(im, 'roosters', 'porks', 2, 2, 3, '0:31')
+    scorebug(im, 'vultures', 'porks', 2, 2, 3, '0:31')
     return im
 
 
 def bicycle():
-    h = M('adorninho', 'roosters', 628, 158, 'bike', 2, z=8)
-    men = [h, M('tranca', 'roosters', 566, 186, 'celebrate', 1), M('palha', 'vultures', 662, 184, 'run', 1, -1), M('seuze', 'vultures', 706, 140, 'mark', 0, -1)]
-    im = S.draw(530, 1.5, men, B(646, 158, 54, 1), 1.0, PALETTE['roosters'] + PALETTE['vultures'], h, mood='night', trail=[(598, 158, 44), (610, 158, 52), (622, 158, 56), (634, 158, 56)])
-    scorebug(im, 'roosters', 'vultures', 3, 3, 3, '0:08')
+    h = M('adorninho', 'vultures', 628, 158, 'bike', 2, z=8)
+    men = [h, M('tranca', 'vultures', 566, 186, 'celebrate', 1), M('palha', 'foxes', 662, 184, 'run', 1, -1), M('seuze', 'foxes', 706, 140, 'mark', 0, -1)]
+    im = S.draw(530, 1.5, men, B(646, 158, 54, 1), 1.0, PALETTE['vultures'] + PALETTE['foxes'], h, mood='night', trail=[(598, 158, 44), (610, 158, 52), (622, 158, 56), (634, 158, 56)])
+    scorebug(im, 'vultures', 'foxes', 3, 3, 3, '0:08')
     return im
 
 
 def tips():
-    h = M('adorninho', 'foxes', 316, 160, 'flick', 2)
-    men = [h, M('menina', 'foxes', 392, 178, 'run', 2)]
+    h = M('adorninho', 'vultures', 316, 160, 'flick', 2)
+    men = [h, M('menina', 'vultures', 392, 178, 'run', 2)]
     im = S.draw(220, 0.7, men, B(334, 161, 22, 3), 0.25, (), h, puffs=[(326, 161, 0.35)])
     S.panel(im, 3, 3, 234, 46, 235)
     text(im, 120, 8, 'THE PASS', YEL, 'arcade', center=True)
@@ -305,7 +314,7 @@ def tips():
 
 STICKERS = [('first', 'FIRST TOUCH'), ('hat', 'HAT-TRICK'), ('bike', 'BICICLETA'), ('volley', 'ON THE FLY'), ('clean', 'DRY NETS'),
             ('wave', 'THANKS, SEA'), ('wall', 'OFF THE BOARDS'), ('steal', 'PICKPOCKET'), ('slide', 'SAND EVERYWHERE'), ('late', 'LAST SECOND'),
-            ('quarter', 'LAST EIGHT'), ('semi', 'LAST FOUR'), ('final', 'THE BIG ONE'), ('cup', 'CHAMPION'), ('under', 'UNDERDOGS'),
+            ('quarter', 'LAST EIGHT'), ('semi', 'LAST FOUR'), ('final', 'THE BIG ONE'), ('cup', 'CHAMPION'), ('under', 'COMEBACK'),
             ('friends', 'EVERYBODY PLAYS'), ('clubs', 'ALL SIXTEEN'), ('q1', '?'), ('q2', '?'), ('q3', '?')]
 GOT = {'first', 'hat', 'bike', 'volley', 'wave', 'steal', 'slide', 'quarter', 'semi', 'wall'}
 
@@ -320,7 +329,7 @@ def sticker(k):
     P.grad(0, 25, 32, 32, [(0, C('#fbe4a8')), (1, C('#e0b470'))])
     f = pixels(P, colors=14)
 
-    def him(anim, i, x=0, y=0, who='adorninho', club='roosters', flip=False):
+    def him(anim, i, x=0, y=0, who='adorninho', club='vultures', flip=False):
         im = cast.frame(who, club, anim, i, flip)
         S.put(f, im, (16 - 40 + x, 31 - cast.FEET + y))
     if k == 'first':
@@ -338,15 +347,15 @@ def sticker(k):
         d.rectangle([0, 18, 31, 31], fill=(44, 180, 216, 255)), d.line([(0, 17), (8, 15), (18, 18), (31, 15)], fill=WHI, width=2)
         f.alpha_composite(A.ball(2), (10, 9))
     elif k == 'wall':
-        f.paste(A.boards(480).crop((0, 0, 32, 18)), (0, 9)), f.alpha_composite(A.ball(5), (16, 14))
+        f.paste(A.boards(480).crop((224, 0, 256, 18)), (0, 9)), f.alpha_composite(A.ball(5), (16, 14))
     elif k == 'steal':
         him('poke', 1, -8, 10), f.alpha_composite(A.ball(3), (20, 20))
     elif k == 'slide':
         him('tackle', 1, -3, 2)
     elif k == 'quarter':
-        f.alpha_composite(crests.crest('roosters', 24), (4, 4)), tiny(f, 27, 24, '8', INK, True)
+        f.alpha_composite(crests.crest('vultures', 24), (4, 4)), tiny(f, 27, 24, '8', INK, True)
     elif k == 'semi':
-        f.alpha_composite(crests.crest('roosters', 24), (4, 4)), tiny(f, 27, 24, '4', INK, True)
+        f.alpha_composite(crests.crest('vultures', 24), (4, 4)), tiny(f, 27, 24, '4', INK, True)
     elif k in ('cup', 'final'):
         cup(f, 16, 16)
     elif k == 'late':
@@ -355,7 +364,7 @@ def sticker(k):
     elif k == 'clean':
         him('save', 1, -2, 8), f.alpha_composite(A.ball(3), (20, 6))
     elif k == 'under':
-        f.alpha_composite(crests.crest('opossums', 28), (2, 2))
+        him('celebrate', 2, 0, 12), tiny(f, 16, 2, '0-2', INK, True)
     elif k == 'friends':
         him('idle', 0, -7, 10, 'vovo'), him('idle', 0, 7, 10, 'disco')
     elif k == 'clubs':
@@ -393,23 +402,36 @@ def album(sel=2):
 
 
 def full_time():
-    men = [M('adorninho', 'roosters', 296, 178, 'celebrate', 2, z=6), M('tranca', 'roosters', 336, 170, 'celebrate', 4), M('jamanta', 'porks', 394, 186, 'sad', 0, -1), M('salvavidas', 'porks', 424, 172, 'sad', 1, -1)]
-    im = S.draw(240, 2.2, men, None, 0.66, PALETTE['roosters'], None)
+    men = [M('adorninho', 'vultures', 296, 178, 'celebrate', 2, z=6), M('tranca', 'vultures', 336, 170, 'celebrate', 4), M('jamanta', 'porks', 394, 186, 'sad', 0, -1), M('salvavidas', 'porks', 424, 172, 'sad', 1, -1)]
+    im = S.draw(240, 2.2, men, None, 0.66, PALETTE['vultures'], None)
     S.panel(im, 18, 6, 204, 106)
     text(im, 120, 12, 'FULL TIME', YEL, 'arcade', center=True)
-    im.alpha_composite(crests.crest('roosters', 36), (30, 26)), im.alpha_composite(crests.crest('porks', 36), (174, 26))
+    im.alpha_composite(crests.crest('vultures', 36), (30, 26)), im.alpha_composite(crests.crest('porks', 36), (174, 26))
     text(im, 120, 34, '4-2', WHI, 'arcade', center=True, scale=2)
-    for i, (n, v) in enumerate((('GOALS  4 X 1000', '4000'), ('IN THE AIR  2 X 500', '1000'), ('WIN BY TWO', '2000'), ('CLUB BONUS', 'X1.0'))):
-        tiny(im, 34, 68 + i * 9, n, DIM), right(im, 206, 68 + i * 9, v, WHI, 'tiny')
-    ImageDraw.Draw(im).line([(34, 103), (206, 103)], fill=(74, 58, 140, 255))
+    for i, (n, v) in enumerate((('GOALS  4 X 1000', '4000'), ('IN THE AIR  2 X 500', '1000'), ('WIN BY TWO', '2000'), ('ALL TOGETHER', '7000'))):
+        tiny(im, 34, 68 + i * 9 + (i > 2), n, DIM), right(im, 206, 68 + i * 9 + (i > 2), v, WHI, 'tiny')
+    ImageDraw.Draw(im).line([(34, 93), (206, 93)], fill=(74, 58, 140, 255))
     S.legend(im, [(['blue'], 'TO THE SEMI-FINAL'), (['yellow'], 'SHARE')])
+    return im
+
+
+def game_over():
+    """One lost match ends the run: how far it got, what it scored, and straight back to the start."""
+    men = [M('adorninho', 'vultures', 318, 176, 'sad', 0), M('tranca', 'vultures', 358, 168, 'sad', 1, -1), M('nina', 'porks', 418, 164, 'celebrate', 2, -1, z=4), M('tanque', 'porks', 450, 176, 'celebrate', 4, -1)]
+    im = S.draw(240, 2.2, men, B(388, 192, 0, 2), 0.66, PALETTE['vultures'], None, mood='sunset')
+    S.panel(im, 18, 6, 204, 92)
+    text(im, 120, 14, 'GAME OVER', YEL, 'arcade', center=True, scale=2)
+    im.alpha_composite(crests.crest('vultures', 30), (30, 36)), im.alpha_composite(crests.crest('porks', 30), (180, 36))
+    text(im, 120, 44, '2-3', WHI, 'arcade', center=True, scale=2)
+    tiny(im, 120, 70, 'YOU REACHED THE SEMI-FINAL', PNK, True), text(im, 120, 82, 'SCORE 015200', WHI, 'arcade', center=True)
+    S.legend(im, [(['blue'], 'NEW RUN'), (['yellow'], 'SHARE')])
     return im
 
 
 def best_runs():
     im = backdrop(0.80)
     text(im, 120, 12, 'BEST RUNS', YEL, 'arcade', center=True)
-    rows = [('RUY', 48200, 'vultures', 'CHAMPION'), ('BIA', 41750, 'foxes', 'CHAMPION'), ('ADO', 33900, 'opossums', 'FINAL'), ('RUY', 30100, 'roosters', 'FINAL'), ('ZEH', 24650, 'whales', 'LAST 4'), ('LIA', 19800, 'dolphins', 'LAST 4'), ('RUY', 12400, 'porks', 'LAST 8'), ('TOM', 9150, 'hounds', 'LAST 8'), ('BIA', 5200, 'saints', 'LAST 16'), ('ADO', 2100, 'lions', 'LAST 16')]
+    rows = [('RUY', 48200, 'foxes', 'CHAMPION'), ('BIA', 41750, 'vultures', 'CHAMPION'), ('ADO', 33900, 'opossums', 'FINAL'), ('RUY', 30100, 'foxes', 'FINAL'), ('ZEH', 24650, 'whales', 'LAST 4'), ('LIA', 19800, 'dolphins', 'LAST 4'), ('RUY', 12400, 'vultures', 'LAST 8'), ('TOM', 9150, 'roosters', 'LAST 8'), ('BIA', 5200, 'saints', 'LAST 16'), ('ADO', 2100, 'lions', 'LAST 16')]
     for i, (n, s, c, r) in enumerate(rows):
         y = 34 + i * 18
         col = YEL if i == 0 else WHI if i < 3 else DIM
@@ -439,11 +461,11 @@ def postcard():
     d.rectangle([8, 26, 231, 208], fill=(255, 250, 236, 255), outline=INK)
     photo = bicycle().crop((0, 34, 214, 146))
     out.paste(photo, (13, 31))
-    text(out, 120, 38, 'SAUDACOES DA AREIA', WHI, 'arcade', shadow=INK, center=True)
-    out.alpha_composite(crests.crest('roosters', 36), (14, 150))
+    text(out, 120, 38, 'WISH YOU WERE HERE', WHI, 'arcade', shadow=INK, center=True)
+    out.alpha_composite(crests.crest('vultures', 36), (14, 150))
     ink = (70, 40, 90, 255)
     text(out, 58, 152, 'RUY', ink, 'arcade'), text(out, 58, 164, '48,200', (210, 40, 70, 255), 'arcade'), tiny(out, 58, 177, 'WITH TRANCA', ink)
-    for i, (c, s) in enumerate((('dolphins', '4-2'), ('capes', '3-1'), ('porks', '4-2'), ('vultures', '4-3'))):
+    for i, (c, s) in enumerate((('dolphins', '4-2'), ('capes', '3-1'), ('porks', '4-2'), ('foxes', '4-3'))):
         out.alpha_composite(crests.crest(c, 22), (118 + i * 28, 150)), tiny(out, 129 + i * 28, 175, s, ink, True)
     tiny(out, 171, 188, 'CHAMPION', (210, 40, 70, 255), True), tiny(out, 171, 197, 'adorninho.com', ink, True)
     text(out, 120, 11, 'SHARE YOUR RUN', YEL, 'arcade', center=True)
@@ -451,8 +473,8 @@ def postcard():
     return out
 
 
-SCREENS = {'postcard': postcard, 'title': title, 'club': club_pick, 'teammate': mate_pick, 'bracket': bracket, 'round-of-16': first_round, 'shot': shot, 'final': bicycle,
-           'full-time': full_time, 'tips': tips, 'album': album, 'best-runs': best_runs, 'initials': initials}
+SCREENS = {'postcard': postcard, 'title': title, 'title-pt': lambda: title('pt'), 'title-fr': lambda: title('fr'), 'club': club_pick, 'teammate': mate_pick, 'bracket': bracket, 'round-of-16': first_round, 'shot': shot, 'final': bicycle,
+           'full-time': full_time, 'game-over': game_over, 'tips': tips, 'album': album, 'best-runs': best_runs, 'initials': initials}
 
 
 # ------------------------------------------------------------------ sheets
@@ -463,26 +485,27 @@ def ground(w, h):
 
 def sheet_people():
     """All thirty-two, with their numbers."""
-    names = people.ORDER + ['apito']
+    names = ['adorninho'] + people.ORDER + ['apito']
     cw, ch = 104, 78
     out = Image.new('RGBA', (cw * 6 + 8, ch * 6 + 26), (24, 16, 48, 255))
-    text(out, out.width // 2, 8, '31 PLAYERS TO PICK FROM, AND THE REFEREE', YEL, 'arcade', center=True)
+    text(out, out.width // 2, 8, 'ADORNINHO, 31 TEAMMATES AND THE REFEREE', YEL, 'arcade', center=True)
     d = ImageDraw.Draw(out)
     for i, p in enumerate(names):
         x, y = 4 + i % 6 * cw, 22 + i // 6 * ch
         d.rectangle([x + 1, y + 1, x + cw - 3, y + ch - 3], fill=(36, 26, 80, 255), outline=(74, 58, 140, 255))
         d.rectangle([x + 3, y + 3, x + 40, y + ch - 5], fill=(236, 206, 142, 255))
-        club = clubs.ORDER[i // 2] if p != 'apito' else ''
+        club = 'vultures' if p == 'adorninho' else clubs.ORDER[(i - 1) // 2] if p != 'apito' else ''
         im = cast.frame(p, club, 'idle', 0)
         S.put(out, im.crop((22, 2, 60, 72)), (x + 3, y + 4))
-        n = people.PEOPLE[p][0] if p != 'apito' else 'APITO'
+        who = people.HERO if p == 'adorninho' else people.REF if p == 'apito' else people.PEOPLE[p]
+        n = who[0]
         tiny(out, x + 44, y + 6, n, WHI)
         if p == 'apito':
             tiny(out, x + 44, y + 18, 'REFEREE', PNK)
             continue
-        frm = people.PEOPLE[p][3]
-        tiny(out, x + 44, y + 15, {'tsunami': 'FROM TSUNAMI', 'escape': 'FROM ESCAPE', 'coconut': 'FROM COCONUT', 'new': 'NEW'}[frm], {'new': (90, 220, 160, 255)}.get(frm, PNK))
-        st = people.PEOPLE[p][2]
+        frm = who[3]
+        tiny(out, x + 44, y + 15, {'hero': 'YOU', 'tsunami': 'FROM TSUNAMI', 'escape': 'FROM ESCAPE', 'coconut': 'FROM COCONUT', 'new': 'NEW'}[frm], {'new': (90, 220, 160, 255)}.get(frm, PNK))
+        st = who[2]
         for k, (s, v) in enumerate(zip(people.STATS, st)):
             tiny(out, x + 44, y + 27 + k * 9, s, DIM)
             for q in range(5):
@@ -492,7 +515,7 @@ def sheet_people():
 
 
 def sheet_clubs():
-    """The sixteen crests, and Adorninho in each kit."""
+    """The sixteen crests and kits. Adorninho never models the Roosters': somebody else does."""
     cw, ch = 118, 88
     out = Image.new('RGBA', (cw * 4 + 8, ch * 4 + 26), (24, 16, 48, 255))
     text(out, out.width // 2, 8, 'SIXTEEN CLUBS', YEL, 'arcade', center=True)
@@ -502,39 +525,68 @@ def sheet_clubs():
         d.rectangle([x + 1, y + 1, x + cw - 3, y + ch - 3], fill=(36, 26, 80, 255), outline=(74, 58, 140, 255))
         d.rectangle([x + 57, y + 3, x + cw - 5, y + 62], fill=(236, 206, 142, 255))
         out.alpha_composite(crests.crest(c), (x + 7, y + 9))
-        im = cast.frame('adorninho', c, 'idle', 0)
+        im = cast.frame('tranca' if c == 'roosters' else 'adorninho', c, 'idle', 0)
         S.put(out, im.crop((14, 12, 68, 71)), (x + 58, y + 4))
         tiny(out, x + cw // 2, y + 70, clubs.CLUBS[c]['name'], WHI, True)
     return out
 
 
-def sheet_moves(club='roosters'):
+def sheet_moves(club='vultures'):
     """Every move there is so far, frame by frame."""
-    names = dict(idle='WAITING', run='RUN', sprint='SPRINT', down='TOWARD THE SEA', up='TOWARD THE STAND', carry='WITH THE BALL', flick='FLICK-UP AND PASS', shoot='SHOT OFF THE SAND', volley='VOLLEY', bike='BICYCLE KICK', head='HEADER',
+    names = dict(idle='WAITING', run='RUN', sprint='SPRINT', carry='WITH THE BALL', flick='FLICK-UP AND PASS', shoot='SHOT OFF THE SAND', volley='VOLLEY', bike='BICYCLE KICK', head='HEADER',
                  chest='CHEST CONTROL', tackle='SLIDE TACKLE', poke='POKE', mark='MARKING', fall='BROUGHT DOWN', save='LAST MAN SAVE', celebrate='GOAL', sad='GOAL AGAINST')
-    order = ['run', 'sprint', 'carry', 'down', 'up', ('flick', 'volley'), ('shoot', 'head'), ('bike', 'poke'), ('tackle', 'idle'), ('fall', 'save', 'mark'), ('celebrate', 'chest')]
+    ways = {'': '', 'df': ', TOWARD THE SEA', 'f': ', STRAIGHT DOWN', 'db': ', TOWARD THE STAND', 'b': ', STRAIGHT UP'}
+    order = ['run', 'run@df', 'run@f', 'run@db', 'run@b', 'sprint', 'carry', 'carry@df', 'carry@db', ('flick', 'volley'), ('shoot', 'head'), ('bike', 'poke'), ('tackle', 'idle'), ('fall', 'save', 'mark'), ('celebrate', 'chest')]
     cw, ch = 62, 78
     out = Image.new('RGBA', (cw * 8 + 12, ch * len(order) + 24), (240, 212, 148, 255))
     d = ImageDraw.Draw(out)
     d.rectangle([0, 0, out.width, 20], fill=(24, 16, 48, 255))
-    total = sum(v[0] for v in cast.SA.ANIMS.values())
+    total = sum(v[0] * (5 if k in cast.SA.TURNED else 1) for k, v in cast.SA.ANIMS.items())
     text(out, out.width // 2, 7, '%d MOVES, %d FRAMES A PERSON' % (len(cast.SA.ANIMS), total), YEL, 'arcade', center=True)
     for r, row in enumerate(order):
         k = 0
         y = 22 + r * ch
         d.line([(0, y + ch - 1), (out.width, y + ch - 1)], fill=(214, 176, 108, 255))
         for a in (row if isinstance(row, tuple) else (row,)):
-            tiny(out, 6 + k * cw + 4, y + 2, names[a], (120, 60, 40, 255))
-            for i in range(cast.SA.ANIMS[a][0]):
+            move, _, way = a.partition('@')
+            tiny(out, 6 + k * cw + 4, y + 2, names[move] + ways[way], (120, 60, 40, 255))
+            for i in range(cast.SA.ANIMS[move][0]):
                 S.put(out, cast.frame('adorninho', club, a, i), (6 + k * cw - 9, y + 4))
                 k += 1
+    return out
+
+
+def sheet_ads():
+    """The designs for the boards, each one as it looks in a match and then close up."""
+    n = len(ads.DESIGNS)
+    out = Image.new('RGBA', (240 * 4 + 12, 2 * 156 + 18), (24, 16, 48, 255))
+    text(out, out.width // 2, 5, 'WHICH BOARD?', YEL, 'arcade', center=True)
+    for i, (k, (name, fn)) in enumerate(ads.DESIGNS.items()):
+        x, y = i % 4 * 244, 18 + i // 4 * 156
+        men = [M('adorninho', 'vultures', 344, 138, 'carry', 6), M('menina', 'vultures', 422, 122, 'run', 2)]
+        im = S.draw(262, 1.4, men, B(358, 139, 5, 1), 0.66, PALETTE['vultures'], men[0], ad=k).crop((0, 20, 240, 146))
+        out.paste(im, (x, y + 12)), text(out, x + 120, y + 2, name, WHI, 'arcade', center=True)
+    return out
+
+
+def sheet_turns():
+    """One run, seen the eight ways he can be going."""
+    out = Image.new('RGBA', (300, 250), (240, 212, 148, 255))
+    d = ImageDraw.Draw(out)
+    for k, (dx, dy) in enumerate(((1, 0), (0.75, 0.75), (0, 1), (-0.75, 0.75), (-1, 0), (-0.75, -0.75), (0, -1), (0.75, -0.75))):
+        way, flip = ('', '@df', '@f', '@df', '', '@db', '@b', '@db')[k], k in (3, 4, 5)
+        x, y = 150 + dx * 100, 128 + dy * 86
+        A.shadow(out, x - 1, y + 26, 26)
+        S.put(out, cast.frame('adorninho', 'vultures', 'run' + way, 1, flip), (int(x) - 40, int(y) + 26 - cast.FEET))
+        a, b = (150 + dx * 26, 128 + dy * 22), (150 + dx * 50, 128 + dy * 40)
+        d.line([a, b], fill=(150, 96, 56, 255), width=2), d.ellipse([b[0] - 2, b[1] - 2, b[0] + 2, b[1] + 2], fill=(150, 96, 56, 255))
     return out
 
 
 def sheet_rounds():
     """The same stand in the four rounds."""
     out = Image.new('RGBA', (240 * 4 + 12, 240 + 14), (24, 16, 48, 255))
-    for i, (n, cr, mood, a, b) in enumerate((('LAST SIXTEEN', 0.13, 'noon', 'roosters', 'dolphins'), ('QUARTER-FINAL', 0.40, 'noon', 'roosters', 'capes'), ('SEMI-FINAL', 0.72, 'sunset', 'roosters', 'porks'), ('THE FINAL', 1.0, 'night', 'roosters', 'vultures'))):
+    for i, (n, cr, mood, a, b) in enumerate((('LAST SIXTEEN', 0.13, 'noon', 'vultures', 'dolphins'), ('QUARTER-FINAL', 0.40, 'noon', 'vultures', 'capes'), ('SEMI-FINAL', 0.72, 'sunset', 'vultures', 'porks'), ('THE FINAL', 1.0, 'night', 'vultures', 'foxes'))):
         h = M('adorninho', a, 344, 150, 'idle', 0)
         men = [h, M('tranca', a, 318, 184, 'idle', 1), M('duda', b, 384, 142, 'mark', 0, -1), M('lustre', b, 424, 178, 'idle', 0, -1), M('apito', '', 296, 106, 'whistle', 0)]
         im = S.draw(240, 0.6 + i * 1.0, men, B(360, 151, 0, 1), cr, PALETTE[a] + PALETTE[b], h, mood=mood)
@@ -543,7 +595,7 @@ def sheet_rounds():
     return out
 
 
-SHEETS = {'people': sheet_people, 'clubs': sheet_clubs, 'moves': sheet_moves, 'rounds': sheet_rounds}
+SHEETS = {'people': sheet_people, 'clubs': sheet_clubs, 'moves': sheet_moves, 'rounds': sheet_rounds, 'ads': sheet_ads, 'turns': sheet_turns}
 
 
 def make(n):
@@ -561,9 +613,9 @@ if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
     names = sys.argv[2:] or list(SCREENS) + list(SHEETS)
     if 'people' in names or 'teammate' in names:
-        cast.warm([(p, 'roosters', 'idle', 0) for p in people.ORDER] + [(p, clubs.ORDER[i // 2], 'idle', 0) for i, p in enumerate(people.ORDER)])
+        cast.warm([(p, 'vultures', 'idle', 0) for p in people.ORDER] + [(p, clubs.ORDER[i // 2], 'idle', 0) for i, p in enumerate(people.ORDER)] + [('adorninho', 'vultures', 'idle', 0)])
     if 'clubs' in names:
-        cast.warm([('adorninho', c, 'idle', 0) for c in clubs.ORDER])
+        cast.warm([('adorninho', c, 'idle', 0) for c in clubs.ORDER if c != 'roosters'])
     with ProcessPoolExecutor(3) as ex:
         for n in ex.map(make, names):
             print(n)

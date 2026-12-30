@@ -20,4 +20,4 @@ for s, im in zip(shots, ims):
     f = base[int(scored), s['pressed'][0] if s['pressed'] else 'none'].copy()
     f.paste(im.convert('RGB').resize((480, 480), Image.NEAREST), (30, 168))
     frames.append(f)
-clips.save_gif(frames, out, scale=1, colours=160)
+clips.save_gif(frames, out, scale=1, colours=250)

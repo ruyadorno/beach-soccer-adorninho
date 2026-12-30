@@ -34,21 +34,32 @@ def puff(d, x, y, k):
         d.rectangle([px, py, px + (1 if k < 0.6 else 0), py + (1 if k < 0.6 else 0)], fill=c)
 
 
-def draw(cam, t, men, ball=None, crowd=0.5, colours=(), hero=None, puffs=(), bulge=None, over=None, mood='noon', trail=(), aim=None):
+def dent(out, x, y, k):
+    lay = Image.new('RGBA', out.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    a = int(150 * (1 - k))
+    d.ellipse([x - 4, y - 1, x + 4, y + 1], fill=(176, 122, 66, a)), d.line([(x - 3, y + 2), (x + 3, y + 2)], fill=(255, 246, 214, a))
+    out.alpha_composite(lay)
+
+
+def draw(cam, t, men, ball=None, crowd=0.5, colours=(), hero=None, puffs=(), bulge=None, over=None, mood='noon', trail=(), aim=None, dents=(), ad=None, joy=False):
     out = Image.new('RGBA', (A.V, A.V), (0, 0, 0, 255))
     A.sky(out, cam, t, mood)
     W = A.LENGTH + 2 * 200
     off = int(round(cam)) + 200
     fr = int(t * 5)
-    key = ('stand', round(crowd, 2), fr % 12, colours)
+    key = ('stand', round(crowd, 2), fr % 12, colours, joy)
     if key not in A._c:
-        A._c[key] = A.stand_strip(W, crowd, fr % 12, colours)
-    out.paste(A._c[key].crop((off, 0, off + A.V, A._c[key].height)), (0, A.STAND_TOP))
+        A._c[key] = A.stand_strip(W, crowd, fr % 12, colours, 'goal' if joy else '')
+    out.alpha_composite(A._c[key].crop((off, 0, off + A.V, A._c[key].height)), (0, A.STAND_TOP - A.crowd.HEAD))
     s = A.sand(W)
     out.paste(s.crop((off, 0, off + A.V, s.height)), (0, A.BACK))
-    b = A.boards(W + 200)
+    b = A.boards(W + 200, t, ad)
     out.paste(b.crop((off, 0, off + A.V, b.height)), (0, A.BOARD_TOP))
     A.tapes(ImageDraw.Draw(out), cam)
+    for x, y, k in dents:                # where the ball came down
+        px, py = A.to_view(x, y, cam)
+        dent(out, px, py, k)
     out = A.sea(out, cam, t)
     end_boards(out, cam)
     items = []

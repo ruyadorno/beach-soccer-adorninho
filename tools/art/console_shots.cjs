@@ -23,6 +23,7 @@ const [, , url, dir, ...jobs] = process.argv;
     m.hud.render = () => {};
     const leg = { score: 'SCORE', lives: 'PERIOD', stage: 'GOALS', coins: 'TIME' };
     for (const [id, s] of Object.entries(leg)) document.querySelector(`#d-${id} .legend`).textContent = s;
+    for (const el of document.querySelectorAll('.act.blue .arrow path')) el.setAttribute('d', 'M-14 -34 L-48 0 L-14 34 M14 -34 L48 0 L14 34');
   });
   for (const job of jobs) {
     const [name, vals] = job.split('=');

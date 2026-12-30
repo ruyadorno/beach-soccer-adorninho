@@ -14,7 +14,9 @@ from PIL import Image, ImageDraw
 sys.path.insert(1, os.path.join(os.environ.get('FUGA', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'fuga-de-adorninho')), 'tools', 'art'))
 import beach       # noqa: E402
 import beach_things  # noqa: E402
+import ads         # noqa: E402
 import clubs       # noqa: E402
+import crowd       # noqa: E402
 import props       # noqa: E402
 from paint import C, Painter, mix, pixels, pop, text, text_width   # noqa: E402
 
@@ -23,8 +25,8 @@ STAND_TOP, BOARD_TOP, BACK, FRONT, SEA = 14, 63, 80, 206, 212
 MID = (BACK + FRONT) / 2
 LENGTH = 720                       # goal line to goal line
 MARGIN = 46                        # sand behind each goal line, up to the board there
-MOUTH = (MID - 33, MID + 33)       # the goal's two posts, as rows
-TALL = 54                          # the crossbar's height
+MOUTH = (MID - 21, MID + 21)       # the goal's two posts, as rows
+TALL = 46                          # the crossbar's height
 SHEAR = 0.20                       # how far a line across the pitch leans
 AREA = 120
 
@@ -55,85 +57,27 @@ SHIRTS = ('#e8303c', '#ffd040', '#2c8ae8', '#3cae50', '#ff8a2c', '#18c0c0', '#ff
 _c = {}
 
 
-def fan(seed, up, colours):
-    """One person in the stand, as the Escape game's beach has them, sitting or with both arms in the air."""
-    key = (seed % 48, up, colours)
+def stand_strip(width, share, frame, colours=(), mood=''):
+    name = 'stand3-%d-%d-%d-%s%s' % (width, round(share * 100), frame, '-'.join(c.strip('#') for c in colours), mood)
+    return kept(name, lambda: crowd.strip(width, BOARD_TOP - STAND_TOP + 1, share, frame, colours, mood))
+
+
+AD = os.environ.get('AD', 'painted')      # which of ads.DESIGNS the boards wear
+
+
+def boards(width, t=0.0, design=None):
+    """The boards under the stand, one design from end to end."""
+    design = design or AD
+    f = int(t * 5) % ads.FRAMES.get(design, 1)
+    key = ('boards', width, design, f)
     if key not in _c:
-        _c[key] = kept('fan-%d-%d-%s' % (seed % 48, up, '-'.join(c.strip('#') for c in colours)), lambda: _fan(seed, up, colours))
-    return _c[key]
-
-
-def _fan(seed, up, colours):
-    if True:
-        r = random.Random(seed % 48 * 71 + 5)
-        P = Painter(20, 30)
-        cols = colours if colours and r.random() < 0.75 else SHIRTS
-        beach.person(P, 10, 29, 19.5, skin=r.randrange(6), wear=r.choice(SHIRTS), hair=r.randrange(6), pose='up' if up else 'stand', top=r.choice(cols), face=r.choice((1, -1)))
-        return pop(pixels(P, colors=14), ink=(44, 26, 52))
-
-
-def stand_strip(width, crowd, frame, colours=()):
-    name = 'stand-%d-%d-%d-%s' % (width, round(crowd * 100), frame, '-'.join(c.strip('#') for c in colours))
-    return kept(name, lambda: _stand_strip(width, crowd, frame, colours))
-
-
-def _stand_strip(width, crowd, frame, colours=()):
-    """Three rows of seats and whoever has come. crowd goes from 0 to 1. Row 0 is STAND_TOP."""
-    H = BOARD_TOP - STAND_TOP + 4
-    key = ('steps', width)
-    if key not in _c:
-        P = Painter(width, H, C('#5a4a78'))
-        for k in range(3):
-            y = 3 + k * 16
-            P.grad(0, y, width, y + 16, [(0, C('#8a78b0')), (0.3, C('#6c5c94')), (1, C('#453768'))])
-            P.rect(0, y + 8.6, width, y + 10.2, C('#f0c878')), P.rect(0, y + 10.2, width, y + 12.4, C('#b0783c'))
-            P.rect(0, y + 12.4, width, y + 13.4, C('#5a3a30'))
-            for x in range(0, width, 40):
-                P.rect(x + 18, y + 10, x + 20, y + 16, C('#4a3044'))
-        for x in range(60, width, 160):          # the stairs
-            P.grad(x, 0, x + 12, H, [(0, C('#b8a8d8')), (1, C('#8a78b0'))])
-            for y in range(3, H, 4):
-                P.rect(x, y, x + 12, y + 1.2, C('#5a4a78'))
-        _c[key] = pixels(P, colors=28)
-    out = _c[key].copy()
-    for row in range(3):
-        base = 3 + row * 16 + 13
-        for i in range(-1, width // 13 + 1):
-            seed = row * 997 + i * 31
-            r = random.Random(seed)
-            x = i * 13 + (6 if row % 2 else 0) + r.randrange(-1, 2)
-            if 58 <= x % 160 + 7 < 76 and crowd < 0.95:
-                continue
-            if r.random() > crowd:
-                continue
-            up = crowd > 0.3 and ((i + frame + row) % 6 == 0 or r.random() < (crowd - 0.4) * 0.35 and frame % 2 == r.randrange(2))
-            f = fan(seed, up, colours)
-            out.paste(f, (x - 4, base - 28 + (0 if up else 1) - (1 if up and frame % 2 else 0)), f)
-    return out
-
-
-def boards(width):
-    """What the other boards of the game say: adorninho.com, and hibiscus flowers between one and the next."""
-    key = ('boards', width)
-    if key not in _c:
-        H = BACK - BOARD_TOP + 1
-        out = Image.new('RGBA', (width, H), (0, 0, 0, 255))
-        flower = props.hibiscus()
-        n, w = 0, 120
-        for x in range(0, width, w):
-            bg, hi, fg, sh = (('#1a3a8c', '#3460c4', (255, 226, 110, 255), (12, 22, 66, 255)), ('#d8243c', '#f4586a', (255, 255, 255, 255), (110, 12, 34, 255)), ('#0c7a5c', '#28a884', (255, 240, 170, 255), (4, 58, 44, 255)))[n % 3]
-            P = Painter(w, H)
-            P.grad(0, 0, w, H, [(0, C(hi)), (0.2, C(bg)), (0.85, C(bg)), (1, mix(bg, '#000000', 0.35))])
-            P.rect(0, 0, w, 1, C('#ffffff')), P.rect(w - 1, 0, w, H, C('#1a1024'))
-            im = pixels(P, colors=10)
-            tw = text_width('adorninho.com', 'tiny')
-            t = Image.new('RGBA', (tw + 2, 12), (0, 0, 0, 0))
-            text(t, 0, 2, 'adorninho.com', fg, 'tiny')
-            im.alpha_composite(t, (60 - tw // 2, 3))
-            im.alpha_composite(flower, (3, 0)), im.alpha_composite(flower, (w - 23, 0))
-            out.paste(im, (x, 0))
-            n += 1
-        _c[key] = out
+        def paint():
+            one = ads.DESIGNS[design][1](f)
+            out = Image.new('RGBA', (width, one.height))
+            for x in range(0, width, one.width):
+                out.paste(one, (x, 0))
+            return out
+        _c[key] = paint()
     return _c[key]
 
 
@@ -223,7 +167,7 @@ def goal(out, side, cam, part, bulge=0.0, at=(0.5, 0.5)):
     """A goal in two parts: what is behind whoever stands in it ('back'), and the near post with its side net ('front')."""
     gx, s = (0, -1) if side == 'left' else (LENGTH, 1)
     y0, y1 = MOUTH
-    deep, deep_top = 26 * s, 13 * s
+    deep, deep_top = 22 * s, 11 * s
     P = lambda x, y, z=0: to_view(x, y, cam, z)   # noqa: E731
     lay = Image.new('RGBA', out.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
@@ -238,7 +182,7 @@ def goal(out, side, cam, part, bulge=0.0, at=(0.5, 0.5)):
         d.polygon([far, near, nb, fb], fill=(120, 80, 50, 40))
         _net(d, (far, fb, fbt, ft), 4, 9, net)
         # the back of the net, pushed out where the ball is
-        n, m = 11, 9
+        n, m = 8, 8
         g = [[None] * (m + 1) for _ in range(n + 1)]
         for i in range(n + 1):
             for j in range(m + 1):
@@ -254,7 +198,7 @@ def goal(out, side, cam, part, bulge=0.0, at=(0.5, 0.5)):
                     d.line([g[i][j], g[i + 1][j]], fill=net)
                 if j < m:
                     d.line([g[i][j], g[i][j + 1]], fill=net)
-        _net(d, (ft, nt, nbt, fbt), 11, 2, net)
+        _net(d, (ft, nt, nbt, fbt), 8, 2, net)
         post(d, far, ft), post(d, ft, nt, bar=True)
         d.line([fbt, nbt], fill=(200, 204, 220, 255)), d.line([fb, nb], fill=(200, 204, 220, 255)), d.line([fb, fbt], fill=(200, 204, 220, 255))
     else:

@@ -82,7 +82,7 @@ PEOPLE = {
     'violao':    ('VIOLAO', look(BROWN, COAL, 'long', beard='chin', hat='#3a2a5a', cap='front'), (3, 1, 5, 3, 3), 'new', 'PASSES IN TUNE'),
 }
 ORDER = list(PEOPLE)
-HERO = ('ADORNINHO', dict(), (4, 4, 4, 3, 2), 'hero', '')
+HERO = ('ADORNINHO', dict(), (4, 4, 4, 4, 4), 'hero', '')
 REF = ('APITO', look(BROWN, COAL, 'slick', moustache=True), None, 'new', '')
 
 

@@ -18,8 +18,10 @@ import scene as S
 from paint import text
 
 # What the plan calls BALL in src/tuning.ts. Pixels and seconds; Adorninho is 48 pixels tall.
-SAND = dict(gravity=430.0, bounce=0.40, keep=0.62, scatter=0.14, dead=42.0, roll=4.6, stop=7.0)
+SAND = dict(gravity=430.0, bounce=0.40, keep=0.58, scatter=0.14, dead=42.0, roll=5.6, stop=7.0)
 PACE = dict(jog=62.0, sprint=88.0, lane=52.0)
+LEAD = 12.0            # how far ahead of him the ball is when his foot meets it
+HOP, SCOOP = 72.0, 118.0   # how hard a touch lifts it: a little, and every third time a lot
 DT = 1 / 60
 FPS = 20
 
@@ -70,26 +72,62 @@ class Free:
             self.vy = -16.0
 
 
+def travel(vz, T):
+    """How far the sand lets a ball go in T seconds, for each pixel a second it is kicked at."""
+    x, z, v, t = 0.0, 0.01, 1.0, 0.0
+    while t < T:
+        if z > 0 or vz > 0:
+            vz -= SAND['gravity'] * DT
+            z += vz * DT
+            if z <= 0:
+                z, v = 0.0, v * SAND['keep']
+                vz = -vz * SAND['bounce'] if -vz > SAND['dead'] else 0.0
+        else:
+            v *= math.exp(-SAND['roll'] * DT)
+        x += v * DT
+        t += DT
+    return x
+
+
 class Actor(S.Man):
+    """Somebody on the sand. He turns on the spot toward where he is going, through every way in between."""
     def __init__(self, who, club, x, y, face=1):
         super().__init__(who, club, x, y, face=face)
         self.vx = self.vy = 0.0
         self.clock = 0.0
         self.act = None
-        self.pace = 1.0
+        self.turn = 0.0 if face > 0 else 180.0       # 0 right, 90 toward us, 180 left, -90 away
+        self.gaze = None                             # where to turn to, if not where he runs
 
     def do(self, anim, slow=1.0, hold=0.0):
         self.act = [anim, 0.0, slow, hold]
 
+    def look_at(self, face):
+        self.face, self.turn = face, 0.0 if face > 0 else 180.0
+
     @property
     def busy(self):
         return self.act is not None
+
+    def view(self):
+        """The nearest of the eight ways he is drawn, as a suffix; the left ones are the right ones mirrored."""
+        k = int(round(self.turn / 45.0)) % 8
+        self.face = -1 if k in (3, 4, 5) else 1 if k in (7, 0, 1) else self.face
+        return ('', '@df', '@f', '@df', '', '@db', '@b', '@db')[k]
 
     def step(self, ball=False, dt=DT):
         self.clock += dt
         self.x += self.vx * dt
         self.y = min(max(self.y + self.vy * dt, A.BACK + 12), A.FRONT - 4)
         table = cast.SA.REF_ANIMS if self.who == 'apito' else cast.SA.ANIMS
+        v = math.hypot(self.vx, self.vy)
+        if v > 4 and not (self.act and self.act[0] in ('tackle', 'fall', 'save')) or self.gaze is not None:
+            to = self.gaze if self.gaze is not None else math.degrees(math.atan2(self.vy * 1.25, self.vx))
+            d = (to - self.turn + 180) % 360 - 180
+            if abs(d) > 170:                         # right round: always by way of facing us
+                d = abs(d) if -90 < (self.turn + 180) % 360 - 180 < 90 else -abs(d)
+            self.turn += math.copysign(min(abs(d), 620 * dt), d)
+        side = self.view()
         if self.act:
             anim, at, slow, hold = self.act
             n, _, ms = table[anim]
@@ -99,30 +137,25 @@ class Actor(S.Man):
             if i >= n and at * 1000 > n * ms + hold * 1000:
                 self.act = None
             else:
-                self.anim, self.i = anim, min(i, n - 1)
+                self.anim, self.i = anim + (side if anim in cast.SA.TURNED else ''), min(i, n - 1)
                 return
-        v = math.hypot(self.vx, self.vy)
         if v < 4:
-            self.anim = 'idle'
+            anim = 'idle'
         elif self.who == 'apito':
-            self.anim = 'run'
-        elif abs(self.vy) > abs(self.vx) * 1.4:
-            self.anim = 'down' if self.vy > 0 else 'up'
-        elif abs(self.vx) > 76:
-            self.anim = 'sprint'
+            anim = 'run'
+        elif v > 76:
+            anim = 'sprint'
         else:
-            self.anim = 'carry' if ball else 'run'
-        if abs(self.vx) > 3:
-            self.face = 1 if self.vx > 0 else -1
-        n, _, ms = table[self.anim]
-        self.i = int(self.clock * 1000 / ms) % n
+            anim = 'carry' if ball else 'run'
+        n, _, ms = table[anim]
+        self.anim, self.i = anim + side, int(self.clock * 1000 / ms) % n
 
 
 class World:
     def __init__(self, crowd=0.4, colours=(), mood='noon', t0=0.0):
         self.t, self.men, self.ball, self.cam = t0, [], None, 0.0
         self.t0 = t0
-        self.owner, self.phase, self.touches = None, 0.0, 0
+        self.owner, self.phase, self.touches, self.way, self.wait, self.dents = None, 0.0, 0, (0, 0), False, []
         self.puffs, self.pressed, self.words, self.big = [], set(), None, None
         self.trail, self.bulge, self.crowd, self.colours, self.mood, self.hud = [], None, crowd, colours, mood, {}
         self.hero = None
@@ -138,7 +171,7 @@ class World:
         return m
 
     def take(self, who):
-        self.owner, self.phase, self.touches = who, 0.0, 0
+        self.owner, self.phase, self.touches, self.way, self.wait = who, 1.0, 0, (0, 0), False
 
     def release(self, vx, vy, vz, at=None):
         b, o = self.ball, self.owner
@@ -149,43 +182,59 @@ class World:
         self.trail, self.kicked = [], self.t
         self.puffs.append([b.x, b.y, 0.0])
 
-    def carry(self):
-        """The ball on the move with somebody: a short hop out of the sand at each touch, and a scoop every third."""
+    def touch(self):
+        """A foot to the ball. It is sent just far enough ahead for him to meet it again one stride later;
+        after that the sand has it, and all he can do is catch up. It is never pulled back to him."""
         o, b = self.owner, self.ball
         v = math.hypot(o.vx, o.vy)
-        if v < 4:
-            self.phase = 0.0
-            tx, ty, tz = o.x + 11 * o.face, o.y + 1, 0.0
-        else:
-            fast = v > 76
-            self.phase += DT / (0.46 if fast else 0.52)
-            if self.phase >= 1:
-                self.phase -= 1
-                self.touches += 1
-                self.puffs.append([o.x + 10 * o.face, o.y, 0.0])
-            k = self.phase
-            scoop = self.touches % 3 == 2
-            reach, top = (22 if fast else 9), (30 if scoop else 13 if fast else 8)
-            side = 0 if abs(o.vy) < 4 else (6 if o.vy > 0 else -6)
-            lead = 11 if abs(o.vx) > 4 else 4
-            tx, ty, tz = o.x + (lead + reach * math.sin(math.pi * k)) * o.face, o.y + 1 + side, 4 * top * k * (1 - k)
-        q = 1 - math.exp(-22 * DT)
-        b.spin += (tx - b.x) * 0.02 + o.vx * DT / 9
-        b.x += (tx - b.x) * q + o.vx * DT * (1 - q)
-        b.y += (ty - b.y) * q + o.vy * DT * (1 - q)
-        b.z += (tz - b.z) * min(1, q * 2)
+        ux, uy = o.vx / v, o.vy / v
+        T = 0.52 if v > 76 else 0.68                                  # one whole stride, the same foot again
+        self.touches += 1
+        vz = SCOOP if self.touches % 3 == 0 else HOP
+        f = travel(vz, T)
+        need = (o.x + o.vx * T + ux * LEAD - b.x, o.y + o.vy * T + uy * LEAD * 0.6 + 1 - b.y)
+        along = need[0] * ux + need[1] * uy
+        if along < 8:
+            need = (need[0] + ux * (8 - along), need[1] + uy * (8 - along))
+        b.kick(need[0] / f, need[1] / f, vz)
+        self.phase = 0.0
+        o.clock = 6 * (0.065 if v > 76 else 0.085)                    # the frame his foot comes through on
+        self.puffs.append([b.x, b.y, 0.0])
+
+    def carry(self):
+        """With the ball: it rolls and hops as the sand says, and he touches it on each time he catches it."""
+        o, b = self.owner, self.ball
+        self.phase += DT
+        b.step(self.t)
+        v = math.hypot(o.vx, o.vy)
+        if v < 4 or o.busy or self.wait:
+            return
+        ux, uy = o.vx / v, o.vy / v
+        gap = (b.x - o.x) * ux + (b.y - o.y) * uy
+        cut = abs(ux - self.way[0]) + abs(uy - self.way[1]) > 0.25    # he has changed his mind: a toe to it at once, if it is in reach
+        if b.z < 15 and (gap <= LEAD + 0.5 and self.phase > 0.2 or cut and math.hypot(b.x - o.x, b.y - o.y) < 25):
+            self.way = (ux, uy)
+            self.touch()
 
     def step(self):
         self.t += DT
         for m in self.men:
+            still = math.hypot(m.vx, m.vy) < 4 and not m.busy and self.ball and m is not self.owner
+            m.gaze = math.degrees(math.atan2((self.ball.y - m.y) * 1.25, self.ball.x - m.x)) if still else None
             m.step(ball=m is self.owner)
         if self.ball:
             if self.owner:
                 self.carry()
-            elif self.ball:
+            else:
                 self.ball.step(self.t)
-                if self.ball.landed and self.ball.landed > 60:
-                    self.puffs.append([self.ball.x, self.ball.y, 0.0])
+            b = self.ball
+            if b.landed and b.landed > 40 and b.y < A.sea_edge(int(b.x), self.t) - 4:
+                self.dents.append([b.x, b.y, 0.0])
+                if b.landed > 90:
+                    self.puffs.append([b.x, b.y, 0.0])
+        for p in self.dents:
+            p[2] += DT / 5
+        self.dents = [p for p in self.dents if p[2] < 1]
         for p in self.puffs:
             p[2] += DT / 0.42
         self.puffs = [p for p in self.puffs if p[2] < 1]
@@ -203,11 +252,11 @@ class World:
         moving = b and not self.owner and math.hypot(b.vx, b.vy) > 105
         return dict(cam=self.cam, t=self.t, men=[(m.who, m.club, m.x, m.y, m.anim, m.i, m.face, m.z) for m in self.men],
                     hero=self.men.index(self.hero), ball=(b.x, b.y, b.z, int(b.spin * 3)) if b else None, crowd=self.crowd, colours=self.colours,
-                    puffs=[tuple(p) for p in self.puffs], bulge=tuple(self.bulge) if self.bulge else None, mood=self.mood,
+                    puffs=[tuple(p) for p in self.puffs], dents=[tuple(p) for p in self.dents], bulge=tuple(self.bulge) if self.bulge else None, mood=self.mood,
                     trail=self.trail[:-1] if moving else [], pressed=sorted(self.pressed), words=self.words, big=self.big, hud=dict(self.hud))
 
 
-ARROW = {'blue': ['X.....X....', 'XX....XX...', '.XX....XX..', '..XX....XX.', '...XX....XX', '..XX....XX.', '.XX....XX..', 'XX....XX...', 'X.....X....'],
+ARROW = {'blue': ['...X....X...', '..XX....XX..', '.XX......XX.', 'XX........XX', '.XX......XX.', '..XX....XX..', '...X....X...'],
          'yellow': ['XX.....XX', '.XX...XX.', '..XX.XX..', '...XXX...', '....X....'], 'green': ['....X....', '...XXX...', '..XX.XX..', '.XX...XX.', 'XX.....XX']}
 
 
@@ -226,7 +275,7 @@ def paint(s, bar=True):
         if s['big']:
             word, k = s['big']
             S.label(im, 120, 32 - int(6 * math.sin(min(1, k * 4) * math.pi)), word, S.YEL if int(k * 10) % 2 else S.WHI, scale=3)
-    im = S.draw(s['cam'], s['t'], men, ball, s['crowd'], tuple(s['colours']), men[s['hero']], s['puffs'], bul, over, s['mood'], s['trail'])
+    im = S.draw(s['cam'], s['t'], men, ball, s['crowd'], tuple(s['colours']), men[s['hero']], s['puffs'], bul, over, s['mood'], s['trail'], dents=s['dents'], joy=bool(s['big']))
     if not bar:
         return im
     out = Image.new('RGBA', (A.V, A.V + 34), (18, 14, 22, 255))
@@ -287,6 +336,9 @@ def chase(m, x, y, v, near=6):
         m.vx, m.vy = dx / d * v, dy / d * v * 0.8
 
 
+RED = ('#d8202c', '#26263a')         # what the Vultures' crowd comes in
+
+
 def mover(m, vx, vy=0.0):
     def go():
         m.vx, m.vy = vx, vy
@@ -295,37 +347,53 @@ def mover(m, vx, vy=0.0):
 
 def clip_move():
     """The blue button: tap, hold, twice. And the lanes."""
-    w = World(crowd=0.14, t0=1.2)
-    h = w.add('adorninho', 'foxes', 210, 144)
-    w.add('menina', 'foxes', 284, 192)
-    w.men[1].vx = 50
-    w.ball = Free(222, 145)
+    w = World(crowd=0.40, colours=RED, t0=1.2)
+    h = w.add('adorninho', 'vultures', 170, 140)
+    mate = w.add('menina', 'vultures', 250, 190)
+    w.ball = Free(182, 141, seed=3)
     w.take(h)
-    w.cam = 120
-    s = Script(w, 8.6)
-    J, R = PACE['jog'], PACE['sprint']
+    w.cam = 84
+    s = Script(w, 10.6)
+    J, R, L = PACE['jog'], PACE['sprint'], PACE['lane']
     say = lambda *l: (lambda: setattr(w, 'words', l))   # noqa: E731
-    say('TAP: RUN', 'THE BALL HOPS OUT OF THE SAND AT EVERY TOUCH')()
+    say('TAP: RUN', 'HE PUSHES THE BALL ON AND CATCHES IT UP')()
     s.tap('blue', 0.5), s.at(0.5, mover(h, J))
-    s.at(2.3, say('HOLD: SPRINT', 'FASTER, WITH THE BALL FURTHER FROM HIS FEET'))
-    s.press('blue', 2.4, 4.2), s.at(2.4, mover(h, R)), s.at(4.2, mover(h, J))
-    s.at(4.4, say('UP AND DOWN: CHANGE LANE', 'HE KEEPS RUNNING THE WAY HE WAS'))
-    s.press('green', 4.5, 5.2), s.at(4.5, mover(h, J * 0.8, -PACE['lane'])), s.at(5.2, mover(h, J))
-    s.press('yellow', 5.4, 6.2), s.at(5.4, mover(h, J * 0.8, PACE['lane'])), s.at(6.2, mover(h, J))
-    s.at(6.3, say('TWICE: TURN ROUND', 'AND HE RUNS THE OTHER WAY'))
-    s.tap('blue', 6.6, True), s.at(6.82, mover(h, -J))
-    mate = w.men[1]
-    s.always.append(lambda t: chase(mate, h.x + 74 * h.face, 192, 66, 14))
+    s.at(2.4, say('HOLD: SPRINT', 'FASTER, AND THE BALL GETS FURTHER AWAY'))
+    s.press('blue', 2.5, 4.1), s.at(2.5, mover(h, R)), s.at(4.1, mover(h, J))
+    s.at(4.5, say('UP AND DOWN: CHANGE LANE', 'HE TURNS THE WAY HE IS GOING'))
+    s.press('green', 4.6, 5.4), s.at(4.6, mover(h, J * 0.62, -L)), s.at(5.4, mover(h, J))
+    s.press('yellow', 6.0, 7.2), s.at(6.0, mover(h, J * 0.62, L)), s.at(7.2, mover(h, J))
+    s.at(7.7, say('TWICE: TURN ROUND', 'HE GOES ROUND THE BALL AND COMES BACK'))
+    s.tap('blue', 7.9, True)
+    st = {}
+
+    def round_it():
+        w.wait = True
+        st['on'] = True
+    s.at(8.1, round_it)
+
+    def go(t):
+        b = w.ball
+        if st.get('on'):                              # past the ball on the far side of it, then back the way he came
+            if h.x < b.x + 11:
+                k = min(1, max(0, (h.x - b.x + 14) / 25))
+                h.vx, h.vy = 74, ((b.y - 11 * math.sin(math.pi * min(1, k + 0.15))) - h.y) * 9
+            else:
+                st['on'], w.wait, w.phase = False, False, 1.0
+                h.vx, h.vy = -J, 0
+                h.y = b.y - 1
+        chase(mate, h.x + 70 * (1 if h.vx >= 0 else -1), 190, 64, 14)
+    s.always.append(go)
     return s.run()
 
 
 def clip_goal():
     """Pass, one back in the air, and the volley."""
-    w = World(crowd=0.72, colours=('#ffffff', '#2a2a3a'), t0=0.0)
-    h = w.add('adorninho', 'roosters', 440, 170)
-    m = w.add('tranca', 'roosters', 520, 112)
-    d1 = w.add('jamanta', 'capes', 566, 160, -1)
-    d2 = w.add('sol', 'capes', 700, 142, -1)
+    w = World(crowd=0.72, colours=RED, t0=0.0)
+    h = w.add('adorninho', 'vultures', 440, 170)
+    m = w.add('tranca', 'vultures', 520, 112)
+    d1 = w.add('jamanta', 'hawks', 566, 160, -1)
+    d2 = w.add('sol', 'hawks', 700, 142, -1)
     ref = w.add('apito', '', 430, 100)
     w.ball = Free(452, 171, seed=4)
     w.take(h)
@@ -381,7 +449,7 @@ def clip_goal():
 
     def wind():
         h.vx = h.vy = 0
-        h.face = 1
+        h.look_at(1)
         h.do('volley', 1.05)
     s.at(3.26, wind)
 
@@ -392,7 +460,7 @@ def clip_goal():
         w.crowd = 0.72
     s.at(3.44, strike)
     s.tap('green', 3.56)
-    s.at(3.54, lambda: (setattr(d2, 'face', -1), d2.do('save', 1.1, 0.9), setattr(d2, 'vy', -20), setattr(d2, 'vx', 0)))
+    s.at(3.54, lambda: (d2.look_at(-1), d2.do('save', 1.1, 0.9), setattr(d2, 'vy', -20), setattr(d2, 'vx', 0)))
 
     def net(t):
         b = w.ball
@@ -429,11 +497,11 @@ def clip_goal():
 
 def clip_defend():
     """Without the ball the same two double taps win it back: a slide, and a toe."""
-    w = World(crowd=0.42, t0=2.0)
-    h = w.add('adorninho', 'porks', 300, 150)
-    o = w.add('disco', 'vultures', 470, 145, -1)
-    o2 = w.add('nina', 'vultures', 500, 190, -1)
-    m = w.add('pescador', 'porks', 220, 190)
+    w = World(crowd=0.42, colours=RED, t0=2.0)
+    h = w.add('adorninho', 'vultures', 300, 150)
+    o = w.add('disco', 'porks', 470, 145, -1)
+    o2 = w.add('nina', 'porks', 500, 190, -1)
+    m = w.add('pescador', 'vultures', 220, 190)
     w.ball = Free(458, 151, seed=2)
     w.take(o)
     w.cam = 250
@@ -453,7 +521,7 @@ def clip_defend():
         if st.get('a') and not st.get('b') and t > st['a'] + 0.12:
             st['b'] = t
             h.vx = 0
-            h.face = 1
+            h.look_at(1)
             h.do('poke', 1.3)
         if st.get('b') and not st.get('c') and t > st['b'] + 0.12:
             st['c'] = t
@@ -477,8 +545,9 @@ def clip_defend():
         w.words = ('YELLOW TWICE: SLIDE', 'LONG REACH, SLOW TO GET UP. MISS THE BALL: A FOUL')
         w.owner = None
         h.act = o.act = None
-        h.x, h.y, h.face, h.vx = 300, 142, 1, 0
-        o.x, o.y, o.vx, o.vy, o.face = 452, 138, -PACE['jog'], 0, -1
+        h.x, h.y, h.vx = 300, 142, 0
+        o.x, o.y, o.vx, o.vy = 452, 138, -PACE['jog'], 0
+        h.look_at(1), o.look_at(-1)
         o2.x, o2.y, m.x, m.y = 520, 184, 250, 186
         w.ball.x, w.ball.y, w.ball.z = 440, 147, 0
         w.take(o)
@@ -529,10 +598,10 @@ def clip_defend():
 
 def clip_edges():
     """No throw-ins: the boards send the ball back, and so does the sea."""
-    w = World(crowd=0.30, t0=0.55)
-    h = w.add('adorninho', 'whirlwinds', 300, 150)
-    m = w.add('vovo', 'whirlwinds', 392, 128)
-    o = w.add('galego', 'admirals', 420, 176, -1)
+    w = World(crowd=0.40, colours=RED, t0=0.55)
+    h = w.add('adorninho', 'vultures', 300, 150)
+    m = w.add('vovo', 'vultures', 392, 128)
+    o = w.add('galego', 'hawks', 420, 176, -1)
     w.ball = Free(312, 151, seed=9)
     w.take(h)
     w.cam = 200
@@ -571,19 +640,26 @@ def clip_edges():
         w.ball.z = 4
         w.release(44, 158, 176)
     s.at(3.36, two)
-    s.at(3.18, lambda: (setattr(m, 'face', 1), m.do('shoot', 0.9)))
+    s.at(3.18, lambda: (m.look_at(1), m.do('shoot', 0.9)))
     return s.run()
 
 
 CLIPS = {'move': clip_move, 'goal': clip_goal, 'defend': clip_defend, 'edges': clip_edges}
 
 
-def save_gif(frames, path, scale=2, colours=128):
-    base = frames[len(frames) // 2].convert('RGB')
-    strip = Image.new('RGB', (base.width * 4, base.height))
-    for i in range(4):
-        strip.paste(frames[min(len(frames) - 1, i * len(frames) // 4 + len(frames) // 8)].convert('RGB'), (i * base.width, 0))
-    pal = strip.quantize(colours, method=Image.MEDIANCUT)
+def palette(frames, colours):
+    """One palette for the whole clip in which a colour few pixels wear, a shirt or a flower, counts as well as the sand."""
+    import numpy as np
+    px = np.concatenate([np.asarray(f.convert('RGB')).reshape(-1, 3) for f in frames[::max(1, len(frames) // 16)]])
+    seen, n = np.unique(px, axis=0, return_counts=True)
+    n = np.ceil(n ** 0.45).astype(int)
+    row = np.repeat(seen, n, axis=0).astype(np.uint8)
+    row = row[:len(row) // 256 * 256].reshape(-1, 256, 3)
+    return Image.fromarray(row, 'RGB').quantize(colours, method=Image.MEDIANCUT, kmeans=2)
+
+
+def save_gif(frames, path, scale=2, colours=250):
+    pal = palette(frames, colours)
     ims = [f.convert('RGB').quantize(palette=pal, dither=Image.NONE).resize((f.width * scale, f.height * scale), Image.NEAREST) for f in frames]
     ims[0].save(path, save_all=True, append_images=ims[1:], duration=1000 // FPS, loop=0, optimize=False, disposal=1)
 
@@ -599,8 +675,6 @@ def render(name, bar=True, only=None):
         shots = [shots[int(i)] for i in only]
     jobs = {(m[0], m[1], m[4], m[5]) for s in shots for m in s['men']}
     cast.warm(sorted(jobs))
-    for s in {(s['crowd'], tuple(s['colours'])) for s in shots}:
-        pass
     with ProcessPoolExecutor(4) as ex:
         return shots, list(ex.map(_job, [(s, bar) for s in shots], chunksize=4))
 

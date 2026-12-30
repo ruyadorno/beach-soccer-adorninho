@@ -26,16 +26,6 @@ def sprint(i):
     return bare(anims.sprint(i))
 
 
-def down(i):
-    """Toward the water: the same run, turned to the viewer."""
-    return dict(run(i), body_yaw=72, head_yaw=78, pitch=6)
-
-
-def up(i):
-    """Toward the stands: seen from behind."""
-    return dict(run(i), body_yaw=-52, head_yaw=-62, pitch=6)
-
-
 def carry(i):
     """With the ball at his feet: every other step lifts it out of the sand, his eyes on it."""
     p = run(i)
@@ -156,8 +146,9 @@ def whistle(i):
     ][i]
 
 
+TURNED = ('idle', 'run', 'sprint', 'carry', 'flick', 'shoot', 'poke')     # drawn in all five turns (cast.TURN): the rest are only ever seen from the side
 ANIMS = {   # frames, pose, milliseconds
-    'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65), 'down': (8, down, 85), 'up': (8, up, 85),
+    'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65),
     'carry': (8, carry, 85), 'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (5, bike, 90),
     'head': (3, head, 90), 'chest': (2, chest, 110), 'tackle': (4, tackle, 90), 'poke': (3, poke, 70), 'mark': (2, mark, 260),
     'fall': (3, fall, 120), 'save': (3, save, 100), 'celebrate': (6, celebrate, 95), 'sad': (2, sad, 400),

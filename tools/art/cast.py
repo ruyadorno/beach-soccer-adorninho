@@ -20,7 +20,14 @@ W, H, FEET = figure.W, figure.H, figure.FEET_ROW
 _mem = {}
 
 
+# The way somebody is turned, on top of any move: 'run@df' is the run, coming half toward the viewer.
+# Body and head, in degrees: 0 is the plain profile, 90 faces us, -90 has his back to us.
+TURN = {'df': (62, 74), 'f': (90, 90), 'db': (-50, -44), 'b': (-90, -90)}
+
+
 def pose_of(who, club, anim, i):
+    anim, _, turn = anim.partition('@')
+    assert not (who == 'adorninho' and club == 'roosters'), 'Adorninho is never drawn in the Roosters kit: dress somebody else'
     table = SA.REF_ANIMS if who == 'apito' else SA.ANIMS
     n, fn, _ = table[anim]
     base = people.looks(who)
@@ -29,6 +36,8 @@ def pose_of(who, club, anim, i):
     acting = fn(i % n)
     keep = p.get('face')
     p.update(acting)
+    if turn:
+        p['body_yaw'], p['head_yaw'] = TURN[turn]
     if keep and acting.get('face', 'smile') == 'smile':
         p['face'] = keep
     p['mats'] = dict(base.get('mats', {}), **k['mats'])
