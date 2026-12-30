@@ -1,0 +1,165 @@
+"""What everybody does on the sand, as lists of poses. See figure.py for what a pose holds."""
+import math
+
+import anims
+
+ARMS_WIDE = dict(near_arm=[(0.2, 23, 5.9), (-1.0, 20.5, 11.0), (1.0, 20.0, 15.5)], far_arm=[(0.2, 23, -5.9), (-1.0, 20.5, -11.0), (1.0, 20.0, -15.5)])
+
+
+def bare(p):
+    p = dict(p)
+    p.pop('tie', None), p.pop('tie_flap', None)
+    return p
+
+
+def idle(i):
+    return bare(anims.idle(i))
+
+
+def run(i):
+    """Sand takes a run's snap away: shorter steps than the Escape game's, the knees higher."""
+    na, fa = anims.arms(i)
+    return dict(pitch=9, head_tilt=-0.04, root=(0, 13.2 + anims.BOB[i % 4]), near_foot=anims.stride(i, 0.9, 1.12), far_foot=anims.stride(i + 4, 0.9, 1.12), near_arm=na, far_arm=fa)
+
+
+def sprint(i):
+    return bare(anims.sprint(i))
+
+
+def down(i):
+    """Toward the water: the same run, turned to the viewer."""
+    return dict(run(i), body_yaw=72, head_yaw=78, pitch=6)
+
+
+def up(i):
+    """Toward the stands: seen from behind."""
+    return dict(run(i), body_yaw=-52, head_yaw=-62, pitch=6)
+
+
+def carry(i):
+    """With the ball at his feet: every other step lifts it out of the sand, his eyes on it."""
+    p = run(i)
+    p.update(pitch=12, head_pitch=16, head_tilt=-0.10)
+    if i % 8 in (6, 7):
+        p['near_foot'] = ((5.5, 6.4, 30), (9.0, 5.8, 38))[i % 8 - 6]
+    return p
+
+
+def flick(i):
+    """The scoop: toes under the ball, and up it comes."""
+    return [
+        dict(pitch=14, head_pitch=22, root=(-1.0, 12.6), near_foot=(5.2, 2.4, -14), far_foot=(-3.0, 2.4, 0), near_arm=(-25, 10), far_arm=(20, 60)),
+        dict(pitch=6, head_pitch=16, root=(-1.0, 13.2), near_foot=(8.8, 5.2, 34), far_foot=(-2.5, 2.4, 0), near_arm=(-45, -10), far_arm=(40, 80)),
+        dict(pitch=-3, head_pitch=4, root=(-1.0, 13.6), near_foot=(9.8, 9.8, 52), far_foot=(-2.0, 2.4, 0), near_arm=(-55, -20), far_arm=(55, 95)),
+        dict(pitch=2, head_pitch=0, head_tilt=0.10, root=(-0.5, 13.4), near_foot=(4.5, 4.4, 5), far_foot=(-2.0, 2.4, 0), near_arm=(-20, 20), far_arm=(25, 60)),
+    ][i]
+
+
+def shoot(i):
+    """Off the sand: planted, leg back, through it."""
+    return [
+        dict(pitch=10, head_pitch=14, root=(0, 13.0), near_foot=(-8.0, 7.0, -70), far_foot=(3.0, 2.4, 0), near_arm=(35, 60), far_arm=(-50, -20), face='grit'),
+        dict(pitch=2, head_pitch=14, root=(0, 12.8), near_foot=(-10.5, 10.5, 200), far_foot=(3.2, 2.4, 0), near_arm=(75, 95), far_arm=(-70, -40), face='grit'),
+        dict(pitch=6, head_pitch=16, root=(1.0, 12.8), near_foot=(6.5, 3.6, -34), far_foot=(1.0, 2.4, 0), near_arm=(-10, 20), far_arm=(20, 60), face='grit'),
+        dict(pitch=-14, head_pitch=2, root=(1.5, 14.0), near_foot=(13.0, 12.5, 40), far_foot=(-1.0, 2.8, -20), near_arm=(-70, -40), far_arm=(85, 110), face='grit'),
+        dict(pitch=-6, head_pitch=0, root=(1.0, 13.4), near_foot=(8.0, 6.5, 10), far_foot=(-2.0, 2.4, 0), near_arm=(-45, -10), far_arm=(55, 90)),
+    ][i]
+
+
+def volley(i):
+    """The ball at the hip: leaning away, the leg coming round level."""
+    return [
+        dict(pitch=-4, head_pitch=8, root=(0, 13.4), near_foot=(-9.0, 9.0, -80), far_foot=(1.0, 2.4, 0), near_arm=(60, 80), far_arm=(-60, -30), face='grit'),
+        dict(pitch=-24, head_pitch=-4, root=(0.5, 14.0), near_foot=(8.0, 13.0, 20), far_foot=(0.0, 2.4, -5), near_arm=(-80, -60), far_arm=(100, 120), face='grit'),
+        dict(pitch=-32, head_pitch=-8, root=(0.5, 14.6), near_foot=(12.6, 18.6, 44), far_foot=(0.0, 2.8, -20), near_arm=(-95, -80), far_arm=(115, 135), face='grit'),
+        dict(pitch=-10, head_pitch=-2, root=(0.5, 13.6), near_foot=(9.0, 6.0, 0), far_foot=(-1.5, 2.4, 0), near_arm=(-50, -20), far_arm=(60, 95)),
+    ][i]
+
+
+def bike(i):
+    """The bicicleta, which is what sand is for."""
+    return [
+        dict(pitch=-22, head_pitch=-20, head_tilt=0.2, root=(0, 14.5), near_foot=(-3.0, 3.0, -50), far_foot=(6.5, 8.5, 10), near_arm=(120, 140), far_arm=(100, 130), face='grit'),
+        dict(pitch=-66, head_pitch=-44, root=(0, 21.0), near_foot=(4.0, 12.0, 0), far_foot=(8.5, 28.5, 80), near_arm=(-70, -60), far_arm=(-100, -80), face='grit'),
+        dict(pitch=-98, head_pitch=-70, root=(1.0, 25.0), near_foot=(3.5, 37.5, 120), far_foot=(9.5, 19.0, 40), near_arm=(-100, -90), far_arm=(-120, -100), face='grit'),
+        dict(pitch=-112, head_pitch=-84, root=(1.0, 20.0), near_foot=(-3.0, 32.0, 150), far_foot=(9.0, 22.0, 70), near_arm=(-130, -110), far_arm=(-140, -120), face='grit'),
+        dict(pitch=-86, head_pitch=-60, root=(1.0, 6.0), near_foot=(10.0, 13.0, 50), far_foot=(12.0, 6.0, 40), near_arm=(-150, -120), far_arm=(-60, -20), face='ouch'),
+    ][i]
+
+
+def head(i):
+    return [
+        dict(pitch=-14, head_pitch=-16, head_tilt=0.16, root=(0, 15.5), near_foot=(-4.5, 5.0, -60), far_foot=(1.0, 6.0, -40), near_arm=(100, 120), far_arm=(80, 110), face='grit'),
+        dict(pitch=22, head_pitch=26, root=(0, 17.5), near_foot=(-7.0, 8.0, -80), far_foot=(-2.0, 7.0, -60), near_arm=(-50, -20), far_arm=(-30, 0), face='grit'),
+        dict(pitch=8, head_pitch=6, root=(0, 14.0), near_foot=(2.0, 3.0, -10), far_foot=(-3.0, 3.4, -20), near_arm=(20, 60), far_arm=(-10, 40)),
+    ][i]
+
+
+def chest(i):
+    return [
+        dict(pitch=-24, head_pitch=0, root=(1.5, 13.0), near_foot=(3.0, 2.4, 0), far_foot=(-3.5, 2.4, -8), **ARMS_WIDE),
+        dict(pitch=-10, head_pitch=14, root=(0.5, 12.6), near_foot=(3.0, 2.4, 0), far_foot=(-3.5, 2.4, -8), **ARMS_WIDE),
+    ][i]
+
+
+def tackle(i):
+    """The slide: low, long, and a while getting up."""
+    if i == 3:
+        return dict(pitch=24, head_pitch=6, root=(0, 7.6), near_foot=(5.5, 2.4, 0), far_foot=(-7.0, 2.6, -60), near_arm=(10, 40), far_arm=(-20, 10), face='grit')
+    return bare(anims.slide((0, 1, 2)[i]))
+
+
+def poke(i):
+    """A quick toe at the ball: nothing given away, and nothing won from far."""
+    return [
+        dict(pitch=10, head_pitch=14, root=(-0.5, 11.8), near_foot=(3.0, 4.0, 0), far_foot=(-2.0, 2.4, 0), **ARMS_WIDE),
+        dict(pitch=4, head_pitch=14, root=(0.5, 11.0), near_foot=(12.8, 3.2, 14), far_foot=(-2.8, 2.4, 0), **ARMS_WIDE),
+        dict(pitch=8, head_pitch=12, root=(0.0, 11.8), near_foot=(6.0, 3.2, 0), far_foot=(-2.6, 2.4, 0), **ARMS_WIDE),
+    ][i]
+
+
+def mark(i):
+    """Standing his ground: low, arms out."""
+    return dict(pitch=12, head_pitch=8, root=(0, 11.2 + (0.4 if i else 0)), near_foot=(4.0, 2.4, 0), far_foot=(-4.4, 2.4, -6), **ARMS_WIDE)
+
+
+def fall(i):
+    return [
+        dict(pitch=34, head_pitch=22, root=(0, 12.0), near_foot=(-7.0, 6.0, -80), far_foot=(-3.0, 3.6, -40), near_arm=(95, 120), far_arm=(75, 110), face='ouch'),
+        dict(pitch=78, head_pitch=50, root=(-2.0, 6.0), near_foot=(-14.0, 4.6, -100), far_foot=(-13.0, 8.0, -110), near_arm=(120, 140), far_arm=(100, 130), face='ouch'),
+        dict(pitch=-10, head_pitch=6, root=(-1.0, 6.6), near_foot=(10.6, 3.0, 40), far_foot=(8.0, 2.8, 20), stance=4.6, near_arm=(-30, 0), far_arm=(-30, 0), face='ouch'),
+    ][i]
+
+
+def save(i):
+    """Whoever is back throws himself across the goal."""
+    return [
+        dict(body_yaw=60, head_yaw=64, pitch=12, root=(0, 10.5), near_foot=(4.0, 2.4, 0), far_foot=(-4.0, 2.4, 0), stance=4.6, near_arm=(40, 80), far_arm=(40, 80), face='grit'),
+        dict(pitch=62, head_pitch=34, root=(1.0, 15.5), near_foot=(-9.0, 9.0, -70), far_foot=(-5.0, 4.6, -50), near_arm=(150, 160), far_arm=(135, 150), face='grit'),
+        dict(pitch=84, head_pitch=50, root=(1.0, 7.0), near_foot=(-12.0, 6.0, -90), far_foot=(-11.0, 9.0, -100), near_arm=(165, 172), far_arm=(150, 165), face='grit'),
+    ][i]
+
+
+def celebrate(i):
+    return bare(anims.celebrate(i))
+
+
+def sad(i):
+    return dict(pitch=16, head_pitch=24, root=(0, 12.6 - 0.3 * i), near_foot=(1.0, 2.4, 0), far_foot=(-1.5, 2.4, 0), near_arm=(6, 10), far_arm=(4, 10), face='sad')
+
+
+def whistle(i):
+    """The referee: whistle to the lips, then the arm to the centre."""
+    return [
+        dict(body_yaw=50, head_yaw=58, near_arm=[(0, 23, 6.0), (4.0, 20.0, 8.4), (9.6, 26.0, 2.4)], far_arm=(0, 10)),
+        dict(body_yaw=50, head_yaw=58, near_arm=[(0, 23, 6.0), (4.0, 20.0, 8.4), (9.6, 26.0, 2.4)], far_arm=(95, 95)),
+    ][i]
+
+
+ANIMS = {   # frames, pose, milliseconds
+    'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65), 'down': (8, down, 85), 'up': (8, up, 85),
+    'carry': (8, carry, 85), 'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (5, bike, 90),
+    'head': (3, head, 90), 'chest': (2, chest, 110), 'tackle': (4, tackle, 90), 'poke': (3, poke, 70), 'mark': (2, mark, 260),
+    'fall': (3, fall, 120), 'save': (3, save, 100), 'celebrate': (6, celebrate, 95), 'sad': (2, sad, 400),
+}
+REF_ANIMS = {'idle': (4, idle, 220), 'run': (8, run, 85), 'whistle': (2, whistle, 300)}
