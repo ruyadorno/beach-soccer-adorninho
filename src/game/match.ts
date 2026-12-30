@@ -154,7 +154,8 @@ export class Match {
     const kicker = this.men[side * 2]!;
     for (const m of this.men) {
       const first = this.men[m.side * 2] === m;
-      m.x = mid - m.way * (m === kicker ? 13 : first ? 112 : m.side === side ? 62 : 215);
+      const L = MATCH.lineUp;
+      m.x = mid - m.way * (m === kicker ? L.kicker : first ? L.first : m.side === side ? L.mate : L.last);
       m.y = m === kicker ? PITCH.mid : first ? PITCH.mid - 14 : m.side === side ? PITCH.mid + 36 : PITCH.mid + 4;
       m.vx = m.vy = m.z = m.vz = 0;
       m.turn = m.way > 0 ? 0 : 180;

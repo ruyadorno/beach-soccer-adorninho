@@ -22,6 +22,7 @@ import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
 import { Figure, type Sheets } from '../views/people';
 import { Sandstorm } from '../views/sandstorm';
+import { Banner } from '../views/banner';
 import { Things } from '../views/things';
 import { INK, Layer } from '../views/ui';
 
@@ -48,6 +49,7 @@ export class MatchScene extends Phaser.Scene {
   private trail: Array<{ x: number; y: number; z: number }> = [];
   private sand!: Sandstorm;
   private things!: Things;
+  private banner!: Banner;
   private marker!: Phaser.GameObjects.Image;
   private lines!: Phaser.GameObjects.Graphics;
   /** What the ball drags behind it, under the ball itself. */
@@ -86,6 +88,7 @@ export class MatchScene extends Phaser.Scene {
     this.ball = this.add.sprite(0, 0, 'ball', 0).setOrigin(0.5, 11 / 12);
     this.sand = new Sandstorm(this);
     this.things = new Things(this);
+    this.banner = new Banner(this);
     this.marker = this.add.image(0, 0, 'marker').setOrigin(0.5, 1).setDepth(DEPTH.over);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
     this.wake = this.add.graphics();
@@ -142,7 +145,7 @@ export class MatchScene extends Phaser.Scene {
     switch (e.what) {
       case 'touch':
         if (seen) sfx('touch');
-        if (!wet) this.sand.puff(e.x, e.y, 3);
+        if (!wet) this.sand.puff(e.x, e.y, 4);
         break;
       case 'kick':
         sfx(e.hard > 0.3 ? 'shoot' : 'pass');
@@ -152,12 +155,9 @@ export class MatchScene extends Phaser.Scene {
       case 'land':
         if (wet) {
           if (e.hard > 60) this.sand.splash(e.x, e.y);
-        } else if (e.hard > 40) {
-          this.sand.dent(e.x, e.y);
-          if (!m.owner) {
-            this.sand.puff(e.x, e.y, Math.min(12, Math.round(e.hard / 14)));
-            if (seen) sfx('land');
-          }
+        } else {
+          this.sand.land(e.x, e.y, e.hard);
+          if (e.hard > 40 && !m.owner && seen) sfx('land');
         }
         break;
       case 'board':
@@ -207,7 +207,7 @@ export class MatchScene extends Phaser.Scene {
         const bad = (e.by!.side === 1) !== (e.power === 'jelly');
         sfx(bad ? 'sting' : 'power');
         this.things.taken(e.power!, e.by!);
-        this.sand.sparks(e.x, e.y, 14, 12, [0xffffff, 0xffe860, 0xffb0d8]);
+        this.banner.show(e.power!, e.by!);
         break;
       }
       case 'charged':
@@ -288,7 +288,9 @@ export class MatchScene extends Phaser.Scene {
     const skin = shot ? `ball-${shot}` : 'ball';
     if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
     this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
+    this.sand.drag(dt, b, m.men, m.t);
     this.sand.update(dt, cam);
+    this.banner.update(dt, this.bigFor > 0 || m.phase === 'over');
     this.things.update(dt, m.t, cam, m.powers, m.men);
 
     const hx = hero.x - cam + lean(hero.y);

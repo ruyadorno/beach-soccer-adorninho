@@ -8,13 +8,13 @@
  * the sea), z up. `shear` is how far a line across it leans.
  */
 export const PITCH = {
-  length: 720,
+  length: 480,
   back: 80,
   front: 206,
   mid: 143,
   /** Sand behind each goal line, up to the low board there. */
   margin: 46,
-  area: 120,
+  area: 90,
   shear: 0.2,
   /** Where a man can stand. */
   top: 92,
@@ -157,6 +157,8 @@ export const MATCH = {
   goal: 3.4,
   foul: 1.6,
   room: 62,
+  /** How far from the middle everybody stands at a kick-off: who takes it, the first of the other side, a teammate, and who minds the goal. */
+  lineUp: { kicker: 13, first: 84, mate: 58, last: 158 },
   points: { goal: 1000, air: 500, clear: 2000 },
 } as const;
 
@@ -164,9 +166,9 @@ export const RIVALS = {
   /** How often one looks up and thinks again. */
   think: 0.2,
   /** Seconds between tries for the ball. */
-  tries: [1.1, 2.3],
+  tries: [1.3, 2.6],
   slide: 0.05,
-  shootFrom: 175,
+  shootFrom: 125,
   /** How far off they go to fetch something good. */
   fetch: 80,
   /** How far their shots stray, next to Adorninho's side. */
@@ -178,15 +180,15 @@ export const RIVALS = {
 /** What turns up on the sand. The stats are added to a person's own while it lasts. */
 export const POWER = {
   /** Seconds of play before the first, and between one and the next. */
-  first: 8,
-  every: [12, 18],
+  first: 6,
+  every: [10, 15],
   most: 2,
   /** It drops from the sky for this long, and lies there until it is this old. */
   fall: 0.55,
   stays: 12,
   reach: 15,
   /** How far from the ball it may land, and how far from anybody. */
-  spread: 170,
+  spread: 150,
   room: 46,
   /** Seconds a special ball waits for a shot. */
   loaded: 25,
@@ -201,6 +203,22 @@ export const POWER = {
   /** A special ball slower than this is only a ball again. */
   dead: 70,
 } as const;
+
+/** Sand in the air. Only the picture knows about it. */
+export const SAND = {
+  /** Grains for the lightest landing and the heaviest, and how hard that one is. */
+  land: [7, 20],
+  full: 190,
+  /** Grains a second off a ball that rolls at full tilt, and off somebody who slides. */
+  roll: 60,
+  slide: 170,
+  /** Slower than this nothing is thrown up. */
+  still: 28,
+  most: 320,
+} as const;
+
+/** The light around the things on the sand. */
+export const GLOW = { /** Sparkles a second. */ sparkles: 9, rays: 8, /** Seconds the banner stays when somebody picks one up. */ banner: 2 } as const;
 
 /** How far past its edge a button still hears a finger, in design pixels of the frame. */
 export const TOUCH = { reach: { up: 20, side: 60, down: 60 } } as const;

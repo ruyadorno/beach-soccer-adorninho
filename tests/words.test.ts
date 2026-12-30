@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { gift } from '../src/game/powers';
 import { WORDS } from '../src/strings';
 import { formatHud } from '../src/ui/hud';
 
@@ -24,7 +25,15 @@ describe('the words in every language', () => {
       for (const s of [w.how.move, w.how.likePass, w.how.likeShoot]) expect(tiny(s), s).toBeLessThan(168);
       expect(arcade(w.things.title), w.things.title).toBeLessThan(220);
       for (const [k, s] of Object.entries(w.things)) if (k !== 'title') expect(tiny(s), s).toBeLessThan(172);
-      for (const s of Object.values(w.taken)) expect(tiny(s), s).toBeLessThan(90);
+      // The banner: its name, and its second line at its longest.
+      for (const s of Object.values(w.taken)) expect(arcade(s), s).toBeLessThan(200);
+      for (const s of [w.feels.gold, w.feels.ice]) expect(tiny(s), s).toBeLessThan(200);
+      for (const kind of ['pao', 'hibiscus', 'crab', 'jelly'] as const) {
+        const { who, stats } = gift(kind);
+        const names = who === 'taker' ? ['ADORNINHO', 'JAMANTA'] : [w.feels.us, w.feels.them];
+        const line = stats.map(([k, v]) => `${w.stats[k]}${v > 0 ? '+' : ''}${v}`).join(' ');
+        for (const n of names) expect(tiny(`${n}: ${line}`), line).toBeLessThan(204);
+      }
       for (const s of [w.title.play, w.title.controls]) expect(arcade(s), s).toBeLessThan(98);
       for (const s of Object.values(w.match)) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
       for (const s of [w.match.bicycle, w.match.volley, w.match.header, w.match.own, w.match.meteor, w.match.frost]) expect(arcade(`${s} ADORNINHO`), s).toBeLessThan(236);

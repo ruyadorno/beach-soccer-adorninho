@@ -82,6 +82,12 @@ export class Powers {
   }
 }
 
+/** Who feels a power that changes stats, and which ones by how much. */
+export function gift(kind: Exclude<Power, 'gold' | 'ice'>): { who: 'taker' | 'side' | 'others'; stats: Array<[keyof Stats, number]> } {
+  const { who, stats } = POWER[kind];
+  return { who, stats: Object.entries(stats) as Array<[keyof Stats, number]> };
+}
+
 /** Whoever picks it up feels it, or his side does, or the others do. */
 export function use(kind: Power, by: Man, men: readonly Man[]): void {
   if (kind === 'gold' || kind === 'ice') {

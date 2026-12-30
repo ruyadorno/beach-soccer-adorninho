@@ -34,7 +34,7 @@ describe('running with the ball', () => {
       const m = alone();
       let was = m.ball.x;
       let gapMost = 0;
-      until(m, 3, { ...STILL, mx: 1, sprint }, () => {
+      until(m, 2, { ...STILL, mx: 1, sprint }, () => {
         clearOff(m);
         expect(m.ball.x).toBeGreaterThan(was - 0.05);
         was = m.ball.x;
@@ -69,13 +69,13 @@ describe('kicking', () => {
   };
 
   it('scores from near with a well held shot, and is worth its points', () => {
-    const scored = [1, 2, 3, 4, 5, 6].map((seed) => shootFrom(600, 0.65, 0, seed)).filter((m) => m.score[0] === 1);
+    const scored = [1, 2, 3, 4, 5, 6].map((seed) => shootFrom(PITCH.length - 120, 0.65, 0, seed)).filter((m) => m.score[0] === 1);
     expect(scored.length).toBeGreaterThanOrEqual(5);
     expect(scored[0]!.points).toBe(MATCH.points.goal);
   });
 
   it('makes a tap a short, slow shot', () => {
-    expect(shootFrom(420, 0.05).score[0]).toBe(0);
+    expect(shootFrom(PITCH.length - 300, 0.05).score[0]).toBe(0);
   });
 
   it('picks the kick from the height of the ball', () => {

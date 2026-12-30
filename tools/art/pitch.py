@@ -23,12 +23,12 @@ from paint import C, Painter, mix, pixels, pop, text, text_width   # noqa: E402
 V = 240
 STAND_TOP, BOARD_TOP, BACK, FRONT, SEA = 14, 63, 80, 206, 212
 MID = (BACK + FRONT) / 2
-LENGTH = 720                       # goal line to goal line
+LENGTH = int(os.environ.get('PITCH', 480))   # goal line to goal line; the mock-ups were staged on 720
 MARGIN = 46                        # sand behind each goal line, up to the board there
 MOUTH = (MID - 21, MID + 21)       # the goal's two posts, as rows
 TALL = 46                          # the crossbar's height
 SHEAR = 0.20                       # how far a line across the pitch leans
-AREA = 120
+AREA = LENGTH // 8 + 30
 
 
 def lean(y):

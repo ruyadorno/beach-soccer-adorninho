@@ -28,7 +28,7 @@ export const EN = {
     likeShoot: 'THE SAME AS GREEN',
     go: 'GO ON',
   },
-  /** What turns up on the sand (src/game/powers.ts): a page of them, and the word over whoever picks one up. */
+  /** What turns up on the sand (src/game/powers.ts): a page of them, and the name on the banner when somebody picks one up. */
   things: {
     title: 'ON THE SAND',
     pao: 'CHEESE BREAD: FASTER LEGS',
@@ -39,13 +39,16 @@ export const EN = {
     jelly: 'JELLYFISH: IT STINGS. AVOID!',
   },
   taken: {
-    pao: 'FAST!',
-    gold: 'METEOR BALL!',
-    ice: 'ICE BALL!',
-    hibiscus: 'TEAM UP!',
-    crab: 'CRAB ATTACK!',
-    jelly: 'OUCH!',
+    pao: 'CHEESE BREAD',
+    gold: 'GOLDEN COCONUT',
+    ice: 'COLD COCONUT',
+    hibiscus: 'HIBISCUS',
+    crab: 'CRAB',
+    jelly: 'JELLYFISH',
   },
+  /** The second line of the banner: who feels it, and what it does to which stats (the numbers come from `POWER`). */
+  feels: { us: 'YOUR TEAM', them: 'RIVALS', gold: 'NEXT SHOT: METEOR', ice: 'NEXT SHOT: ICE' },
+  stats: { pace: 'PACE', shot: 'SHOT', touch: 'TOUCH', steal: 'STEAL', guard: 'GUARD' },
   match: { goal: 'GOAL!', bicycle: 'BICYCLE!', volley: 'VOLLEY!', header: 'HEADER!', against: 'GOAL', own: 'OWN GOAL', foul: 'FOUL!', golden: 'NEXT GOAL WINS', kickoff: 'READY?', end: 'FULL TIME', meteor: 'METEOR!', frost: 'ICE SHOT!' },
   over: { won: 'YOU WIN!', lost: 'GAME OVER', drawn: 'A DRAW', again: 'PLAY AGAIN', title: 'TITLE', points: 'POINTS' },
   pause: { title: 'PAUSED', resume: 'RESUME', sound: 'SOUND', music: 'MUSIC', on: 'ON', off: 'OFF', restart: 'RESTART', quit: 'QUIT', language: 'LANGUAGE', back: 'BACK' },

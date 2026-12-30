@@ -28,7 +28,7 @@ On a keyboard the arrows run in eight directions (twice, or with Shift, to sprin
 
 A pass pressed while a teammate has the ball asks for it, and a shot tells them to have a go. A kick pressed just before a high ball arrives is struck in the air.
 
-Things drop on the sand during a match, and whoever runs over one has it, rivals too:
+Things drop on the sand every 10 to 15 seconds, and whoever runs over one has it, rivals too. A banner says what it is and which stats it changes:
 
 | | |
 | --- | --- |
@@ -62,6 +62,8 @@ python3 tools/art/screens.py OUT          # every screen and sheet, or name some
 python3 tools/art/clips.py OUT            # the gameplay clips: move, goal, defend, edges
 AD=sunset python3 tools/art/clips.py OUT  # the same with another design on the boards (ads.py lists them)
 ```
+
+The clips and screens were staged on the first, longer pitch: put `PITCH=720` in front of either command to draw them again.
 
 To put them in the console, run the Escape game's dev server (`npm ci && npx vite --port 5199` in its checkout) and then:
 
