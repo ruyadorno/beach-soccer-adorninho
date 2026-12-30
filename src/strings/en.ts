@@ -49,6 +49,10 @@ export const EN = {
   /** The second line of the banner: who feels it, and what it does to which stats (the numbers come from `POWER`). */
   feels: { us: 'YOUR TEAM', them: 'RIVALS', gold: 'NEXT SHOT: METEOR', ice: 'NEXT SHOT: ICE' },
   stats: { pace: 'PACE', shot: 'SHOT', touch: 'TOUCH', steal: 'STEAL', guard: 'GUARD' },
+  /** Adorninho's power bar: the banner when it is full, and its two lines on the page of things. */
+  bar: { full: 'POWER BAR FULL!', all: 'ALL STATS+3 FOR 12 SECONDS', how: 'POWER BAR: FILLS AS YOU PLAY.', best: 'BICYCLES FILL IT FASTEST' },
+  /** A goal of ours, seen again: what the joystick, yellow and green do. */
+  replay: { title: 'REPLAY', wind: 'BACK/FAST', pause: 'PAUSE', play: 'PLAY', skip: 'SKIP' },
   match: { goal: 'GOAL!', bicycle: 'BICYCLE!', volley: 'VOLLEY!', header: 'HEADER!', against: 'GOAL', own: 'OWN GOAL', foul: 'FOUL!', golden: 'NEXT GOAL WINS', kickoff: 'READY?', end: 'FULL TIME', meteor: 'METEOR!', frost: 'ICE SHOT!' },
   over: { won: 'YOU WIN!', lost: 'GAME OVER', drawn: 'A DRAW', again: 'PLAY AGAIN', title: 'TITLE', points: 'POINTS' },
   pause: { title: 'PAUSED', resume: 'RESUME', sound: 'SOUND', music: 'MUSIC', on: 'ON', off: 'OFF', restart: 'RESTART', quit: 'QUIT', language: 'LANGUAGE', back: 'BACK' },

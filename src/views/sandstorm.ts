@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { Ball } from '../game/ball';
-import type { Man } from '../game/man';
 import { clamp, lerp } from '../game/rng';
+import type { Seen } from '../game/replay';
 import { seaEdge } from '../game/sea';
 import { SAND } from '../tuning';
 import { DEPTH, lean } from './arena';
@@ -48,7 +48,7 @@ export class Sandstorm {
   }
 
   /** Whatever goes along the sand without leaving it: a ball that rolls, somebody who slides. */
-  drag(dt: number, ball: Ball, men: readonly Man[], t: number): void {
+  drag(dt: number, ball: Readonly<Ball>, men: readonly Seen[], t: number): void {
     const spray = (x: number, y: number, v: number, rate: number): void => {
       if (y > seaEdge(x, t) - 4) return;
       this.owed += rate * dt;
@@ -57,7 +57,7 @@ export class Sandstorm {
     const v = Math.hypot(ball.vx, ball.vy);
     if (ball.z <= 0 && !ball.net && v > SAND.still) spray(ball.x, ball.y, ball.vx, SAND.roll * Math.min(1, v / 120));
     for (const m of men) {
-      const down = m.acting?.move === 'tackle' || m.acting?.move === 'fall' || m.acting?.move === 'save';
+      const down = m.move === 'tackle' || m.move === 'fall' || m.move === 'save';
       if (!down || m.z > 0 || m.speed < SAND.still) continue;
       const foot = m.x + Math.sign(m.vx) * 12;
       spray(foot, m.y, m.vx, SAND.slide * Math.min(1, m.speed / 120));

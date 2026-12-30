@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Man } from '../game/man';
+import type { Seen } from '../game/replay';
 import { type RefMove, REF_MOVES, TURNED, frameAt, viewOf } from '../game/moves';
 import { DEPTH, lean } from './arena';
 
@@ -32,7 +32,7 @@ export class Figure {
     this.shadow.setPosition(vx - 1, y).setScale(Math.max(0.55, 1 - z * 0.012));
   }
 
-  man(m: Man, cam: number): void {
+  man(m: Pick<Seen, 'x' | 'y' | 'z' | 'turn' | 'face' | 'move' | 'frame'>, cam: number): void {
     const { suffix, eighth } = viewOf(m.turn);
     const turned = TURNED.has(m.move);
     const flip = turned ? eighth >= 3 && eighth <= 5 : m.face < 0;

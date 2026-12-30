@@ -6,6 +6,7 @@ import { BATUCADA } from '../audio/songs';
 import { VIEW } from '../config';
 import { speedOf } from '../game/ball';
 import { Match, type MatchEvent } from '../game/match';
+import { type Instant, type Referee, Replay, Tape } from '../game/replay';
 import { clamp } from '../game/rng';
 import { seaEdge } from '../game/sea';
 import { ADORNINHO, BIA, BOARDS, type Board, JAMANTA, PORKS, TRANCA, VULTURES, boardFor } from '../game/squads';
@@ -16,7 +17,7 @@ import { freshMenu, readMenu } from '../input/menu';
 import { thumb } from '../input/thumb';
 import { storage } from '../storage';
 import { STR } from '../strings';
-import { MATCH, PITCH } from '../tuning';
+import { MATCH, PITCH, REPLAY } from '../tuning';
 import { hud } from '../ui/hud';
 import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
@@ -24,7 +25,7 @@ import { Figure, type Sheets } from '../views/people';
 import { Sandstorm } from '../views/sandstorm';
 import { Banner } from '../views/banner';
 import { Things } from '../views/things';
-import { INK, Layer } from '../views/ui';
+import { INK, Layer, powerBar } from '../views/ui';
 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
@@ -35,6 +36,9 @@ const TAIL = {
   frost: [0xffffff, 0xb8f4ff, 0x6cc8ff, 0x3c7ce0],
 } as const;
 
+/** What is worth seeing and hearing again in a replay. */
+const AGAIN: ReadonlySet<MatchEvent['what']> = new Set<MatchEvent['what']>(['touch', 'kick', 'land', 'board', 'post', 'net', 'splash', 'steal', 'slide', 'block', 'fall', 'lift', 'charged', 'burn', 'freeze', 'super']);
+
 /** One match: the game's rules (`src/game/match.ts`) played by whoever holds the buttons, and the picture of it. */
 export class MatchScene extends Phaser.Scene {
   match!: Match;
@@ -43,10 +47,17 @@ export class MatchScene extends Phaser.Scene {
   private arena!: Arena;
   private figures: Figure[] = [];
   private apito!: Figure;
-  private ref = { x: 0, face: 1 as 1 | -1, speed: 0, clock: 0, blow: 0 };
+  private ref: Referee = { x: 0, face: 1, speed: 0, clock: 0, blow: 0 };
+  private readonly tape = new Tape();
+  /** What is on the screen: this instant, or one from the tape. */
+  private shown!: Instant;
+  private replay?: Replay;
+  /** This goal has been seen again. */
+  private seenAgain = false;
+  private pressed = { a: true, s: true };
+  private dressing?: { layer: Layer; hint: Phaser.GameObjects.BitmapText; title: Phaser.GameObjects.BitmapText; g: Phaser.GameObjects.Graphics };
   private ball!: Phaser.GameObjects.Sprite;
   private ballShadow!: Phaser.GameObjects.Image;
-  private trail: Array<{ x: number; y: number; z: number }> = [];
   private sand!: Sandstorm;
   private things!: Things;
   private banner!: Banner;
@@ -54,6 +65,7 @@ export class MatchScene extends Phaser.Scene {
   private lines!: Phaser.GameObjects.Graphics;
   /** What the ball drags behind it, under the ball itself. */
   private wake!: Phaser.GameObjects.Graphics;
+  private bar!: Phaser.GameObjects.Graphics;
   private ui!: Layer;
   private goals!: Phaser.GameObjects.BitmapText;
   private big!: Phaser.GameObjects.BitmapText;
@@ -92,7 +104,10 @@ export class MatchScene extends Phaser.Scene {
     this.marker = this.add.image(0, 0, 'marker').setOrigin(0.5, 1).setDepth(DEPTH.over);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
     this.wake = this.add.graphics();
-    this.trail = [];
+    this.tape.clear();
+    this.shown = this.tape.record(this.match, this.ref);
+    this.replay = this.dressing = undefined;
+    this.seenAgain = false;
     this.cam = this.aim();
     this.rest = 0;
     this.result = undefined;
@@ -104,6 +119,7 @@ export class MatchScene extends Phaser.Scene {
     this.ui.add(this.add.image(94, 4, `crest-${PORKS.id}`).setOrigin(0, 0));
     this.ui.text(23, 9, VULTURES.code, INK.white, 'tiny', 0);
     this.ui.text(77, 9, PORKS.code, INK.white, 'tiny', 0);
+    this.bar = this.ui.add(this.add.graphics());
     this.goals = this.ui.text(57, 8, '0-0', INK.yellow);
     this.big = this.ui.text(VIEW / 2, 30, '', INK.yellow).setScale(2);
     this.small = this.ui.text(VIEW / 2, 50, '', INK.white);
@@ -114,12 +130,15 @@ export class MatchScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     music.play(BATUCADA);
-    this.rest += Math.min(0.1, deltaMs / 1000);
-    while (this.rest >= STEP) {
+    const dt = Math.min(0.05, deltaMs / 1000);
+    if (this.replay) this.again(this.replay, dt);
+    else this.rest += Math.min(0.1, deltaMs / 1000);
+    while (this.rest >= STEP && !this.replay) {
       this.rest -= STEP;
       this.tick(STEP);
     }
-    this.draw(Math.min(0.05, deltaMs / 1000));
+    // While a goal is seen again, time goes as fast as the replay does.
+    this.draw(dt, this.replay ? dt * Math.min(1.5, Math.abs(this.replay.rate)) : dt);
     if (this.match.phase === 'over') this.choose();
   }
 
@@ -130,99 +149,184 @@ export class MatchScene extends Phaser.Scene {
     m.step(dt, order);
     if (m.phase === 'kickoff' && was !== 'kickoff') {
       this.controls.reset();
-      this.cam = this.aim();
-      this.trail = [];
+      this.tape.clear();
+      this.seenAgain = false;
     }
-    for (const e of m.take()) this.hear(e);
+    const events = m.take();
+    this.shown = this.tape.record(m, this.ref, events);
+    if (m.phase === 'kickoff' && was !== 'kickoff') this.cam = this.aim();
+    for (const e of events) this.hear(e);
+    if (m.phase === 'goal' && m.last?.side === 0 && !this.seenAgain && m.since > REPLAY.wait) this.rewind();
+  }
+
+  // ------------------------------------------------------------------ our goals, seen again
+
+  private rewind(): void {
+    const m = this.match;
+    this.seenAgain = true;
+    const goal = m.t - m.since;
+    const struck = m.struck?.at ?? goal;
+    const instants = this.tape.since(Math.min(struck - REPLAY.before, goal - REPLAY.least)).filter((i) => i.t <= goal + REPLAY.after);
+    if (instants.length < 2) return;
+    this.replay = new Replay(instants, struck);
+    this.shown = this.replay.now;
+    this.cam = this.aim();
+    // A button still held from the match is not a press here.
+    this.pressed = { a: true, s: true };
+    this.controls.read();
+    const W = STR.replay;
+    const layer = new Layer(this, 2100);
+    layer.panel(VIEW / 2 - 47, 26, 94, 17, 0.84);
+    const title = layer.text(VIEW / 2 + 8, 31, W.title, INK.yellow);
+    const [, hint] = layer.legend([
+      { intents: ['stick'], text: W.wind },
+      // The longer of the two words, so that the row keeps its place when they change.
+      { intents: ['pass'], text: W.pause.length > W.play.length ? W.pause : W.play },
+      { intents: ['shoot'], text: W.skip },
+    ]);
+    this.dressing = { layer, title, hint: hint!, g: layer.add(this.add.graphics()) };
+    sfx('blip');
+  }
+
+  private again(r: Replay, dt: number): void {
+    const { x, a, s } = this.controls.read();
+    const [stop, skip] = [a && !this.pressed.a, s && !this.pressed.s];
+    this.pressed = { a, s };
+    if (stop) {
+      r.paused = !r.paused;
+      sfx('blip');
+    }
+    const passed = r.step(dt, x);
+    // Heard again at the speed it was played or slower. Faster than that it is only a rattle.
+    for (const i of passed) {
+      this.shown = i;
+      for (const e of i.events) if (AGAIN.has(e.what)) this.hear(e, r.rate > 1.5);
+    }
+    this.shown = r.now;
+    this.dress(r);
+    if (!skip && !r.done) return;
+    if (skip) sfx('confirm');
+    this.dressing?.layer.destroy();
+    this.replay = this.dressing = undefined;
+    this.bigFor = 0;
+    this.rest = 0;
+    // What was left of the party is over.
+    while (this.match.phase === 'goal') this.tick(STEP);
+  }
+
+  /** The sign that says which way it is going, how far it is, and what the buttons do. */
+  private dress(r: Replay): void {
+    const d = this.dressing!;
+    const W = STR.replay;
+    d.hint.setText(r.paused ? W.play : W.pause);
+    d.title.setTint(!r.paused && Math.floor(this.time.now / 400) % 2 ? INK.white : INK.yellow);
+    const g = d.g.clear();
+    const [x, y] = [VIEW / 2 - 39, 31];
+    g.fillStyle(INK.white, 1);
+    const arrow = (at: number, way: 1 | -1): void => void g.fillTriangle(way > 0 ? at : at + 6, y - 1, way > 0 ? at : at + 6, y + 7, way > 0 ? at + 6 : at, y + 3);
+    if (r.rate === 0) g.fillRect(x, y - 1, 3, 8).fillRect(x + 5, y - 1, 3, 8);
+    else if (r.rate > 1) [0, 6].forEach((i) => arrow(x + i, 1));
+    else if (r.rate < 0) [0, 6].forEach((i) => arrow(x + i, -1));
+    else arrow(x + 2, 1);
+    const [bx, by, w] = [12, VIEW - 24, VIEW - 24];
+    g.fillStyle(INK.dark, 0.85).fillRect(bx - 1, by - 1, w + 2, 5);
+    g.fillStyle(0x4a3a78, 1).fillRect(bx, by, w, 3);
+    g.fillStyle(INK.yellow, 1).fillRect(bx, by, Math.round((w * r.at) / r.long), 3);
   }
 
   // ------------------------------------------------------------------ what happens
 
-  private hear(e: MatchEvent): void {
-    const m = this.match;
+  private hear(e: MatchEvent, quiet = false): void {
+    const m = this.shown;
+    const sound: typeof sfx = quiet ? () => {} : sfx;
     const seen = Math.abs(e.x - this.cam - VIEW / 2) < 190;
     const wet = e.y > seaEdge(e.x, m.t) - 4;
     switch (e.what) {
       case 'touch':
-        if (seen) sfx('touch');
+        if (seen) sound('touch');
         if (!wet) this.sand.puff(e.x, e.y, 4);
         break;
       case 'kick':
-        sfx(e.hard > 0.3 ? 'shoot' : 'pass');
+        sound(e.hard > 0.3 ? 'shoot' : 'pass');
         if (m.ball.z < 12 && !wet) this.sand.puff(e.x, e.y, 12);
-        this.trail = [];
         break;
       case 'land':
         if (wet) {
           if (e.hard > 60) this.sand.splash(e.x, e.y);
         } else {
           this.sand.land(e.x, e.y, e.hard);
-          if (e.hard > 40 && !m.owner && seen) sfx('land');
+          if (e.hard > 40 && !m.owned && seen) sound('land');
         }
         break;
       case 'board':
-        if (seen) sfx('board');
+        if (seen) sound('board');
         break;
       case 'post':
-        sfx('post');
-        sfx('ooh');
+        sound('post');
+        sound('ooh');
         this.cameras.main.shake(120, 0.006);
         break;
       case 'net':
-        sfx('net');
+        sound('net');
         this.arena.hitNet(m.ball.net ?? 'right', e.y, m.t);
         break;
       case 'splash':
-        sfx('splash');
+        sound('splash');
         this.sand.splash(e.x, e.y);
         break;
       case 'steal':
-        sfx('steal');
+        sound('steal');
         this.sand.puff(e.x, e.y, 8);
         break;
       case 'slide':
-        sfx('slide');
+        sound('slide');
         this.sand.puff(e.x, e.y, 14);
         break;
       case 'block':
-        sfx('block');
+        sound('block');
         break;
       case 'fall':
-        sfx('fall');
+        sound('fall');
         this.sand.puff(e.x, e.y, 14);
-        this.say(STR.match.foul, 1.2);
+        if (!this.replay) this.say(STR.match.foul, 1.2);
         break;
       case 'whistle':
-        sfx(e.hard > 1 ? 'whistles' : 'whistle');
+        sound(e.hard > 1 ? 'whistles' : 'whistle');
         this.ref.blow = 0.8;
         break;
       case 'lift':
-        sfx('lift');
+        sound('lift');
         this.sand.puff(e.x, e.y, 6);
         break;
       case 'drop':
-        if (seen) sfx('drop');
+        if (seen) sound('drop');
         break;
       case 'take': {
         const bad = (e.by!.side === 1) !== (e.power === 'jelly');
-        sfx(bad ? 'sting' : 'power');
+        sound(bad ? 'sting' : 'power');
         this.things.taken(e.power!, e.by!);
         this.banner.show(e.power!, e.by!);
         break;
       }
       case 'charged':
-        sfx(e.shot!);
+        sound(e.shot!);
         this.cameras.main.shake(140, e.shot === 'meteor' ? 0.008 : 0.004);
         this.sand.sparks(e.x, e.y, m.ball.z + 5, 22, TAIL[e.shot!]);
         break;
       case 'burn':
-        sfx('burn');
+        sound('burn');
         this.cameras.main.shake(120, 0.008);
         this.sand.sparks(e.x, e.y, 20, 24, TAIL.meteor);
         break;
       case 'freeze':
-        sfx('frost');
+        sound('frost');
         this.sand.sparks(e.x, e.y, 24, 24, TAIL.frost);
+        break;
+      case 'super':
+        sound('power');
+        this.cameras.main.shake(160, 0.005);
+        this.things.fired(e);
+        if (!this.replay) this.banner.full();
         break;
       case 'golden':
         this.say(STR.match.golden, 2.4);
@@ -234,8 +338,9 @@ export class MatchScene extends Phaser.Scene {
         this.finish();
         break;
     }
-    hud.set({ score: m.points, goals: m.score, time: m.left });
-    this.goals.setText(`${m.score[0]}-${m.score[1]}`);
+    const { points, score, left } = this.match;
+    hud.set({ score: points, goals: score, time: left });
+    this.goals.setText(`${score[0]}-${score[1]}`);
   }
 
   private goal(): void {
@@ -265,40 +370,50 @@ export class MatchScene extends Phaser.Scene {
 
   /** Where the view wants to be: on Adorninho and what is in front of him, leaning toward the ball. */
   private aim(): number {
-    const { hero, ball } = this.match;
+    const { ball, men } = this.shown;
+    // A goal seen again is about the ball.
+    if (this.replay) return clamp(ball.x - VIEW / 2, -70, PITCH.length + 70 - VIEW);
+    const hero = men[0]!;
     const x = hero.x + 30 * hero.face;
     const pull = clamp((ball.x - x) * 0.45, -62, 62);
     return clamp(x + pull - VIEW / 2, -70, PITCH.length + 70 - VIEW);
   }
 
-  private draw(dt: number): void {
+  /** `dt` is the player's time, and `flow` the time of what is on the screen. */
+  private draw(dt: number, flow: number): void {
     const m = this.match;
-    const { ball: b, hero } = m;
-    this.cam += (this.aim() - this.cam) * (1 - Math.exp(-3.4 * dt));
+    const live = !this.replay;
+    if (live) this.follow(dt);
+    const { ball: b, men, t, ref } = this.shown;
+    const hero = men[0]!;
+    this.cam += (this.aim() - this.cam) * (1 - Math.exp(-(live ? 3.4 : 7) * dt));
     const cam = this.cam;
     const joy = m.phase === 'goal' && m.last?.side === 0;
-    this.arena.update(cam, m.t, joy);
-    m.men.forEach((man, i) => this.figures[i]!.man(man, cam));
-    this.referee(dt, cam);
+    this.arena.update(cam, t, joy && live);
+    men.forEach((man, i) => this.figures[i]!.man(man, cam));
+    const moving = Math.abs(ref.speed) > 8;
+    const move = ref.blow > 0 ? 'whistle' : moving ? 'run' : 'idle';
+    this.apito.referee(move, move === 'whistle' ? 0.8 - ref.blow : ref.clock, ref.x, PITCH.back + 9, ref.face, cam);
 
     const bx = b.x - cam + lean(b.y);
     this.ball.setPosition(bx, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6);
     this.ballShadow.setPosition(bx, b.y + 1).setScale(Math.max(0.55, 1 - b.z * 0.006)).setVisible(!b.afloat);
-    const shot = m.charged?.shot;
+    const shot = this.shown.charged;
     const skin = shot ? `ball-${shot}` : 'ball';
     if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
     this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
-    this.sand.drag(dt, b, m.men, m.t);
-    this.sand.update(dt, cam);
-    this.banner.update(dt, this.bigFor > 0 || m.phase === 'over');
-    this.things.update(dt, m.t, cam, m.powers, m.men);
+    if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t);
+    this.sand.update(flow, cam);
+    this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');
+    this.things.update(flow, t, cam, this.shown.things, men);
+    powerBar(this.bar.clear(), 3, 21, 108, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);
-    const top = hero.y - hero.z - 54 + Math.round(Math.sin(m.t * 6));
-    this.marker.setPosition(hx, top + 5).setVisible(m.phase !== 'over' && !hero.held);
+    const top = hero.y - hero.z - 54 + Math.round(Math.sin(t * 6));
+    this.marker.setPosition(hx, top + 5).setVisible(live && m.phase !== 'over' && !hero.held);
 
     const g = this.lines.clear();
-    this.streak(this.wake.clear().setDepth(DEPTH.play + b.y + 0.5), dt, cam);
+    this.streak(this.wake.clear().setDepth(DEPTH.play + b.y + 0.5), flow, cam);
     // The power of the kick he is winding up.
     const charge = this.controls.charge;
     if (charge && charge.power > 0.2 && m.phase === 'play') {
@@ -318,40 +433,38 @@ export class MatchScene extends Phaser.Scene {
       g.fillStyle(INK.yellow, 1).fillTriangle(x - s, y, x + 5 * s, y - 4, x + 5 * s, y + 4);
     }
     this.bigFor -= dt;
-    this.big.setVisible(this.bigFor > 0).setTint(Math.floor(this.bigFor * 8) % 2 ? INK.white : INK.yellow);
-    this.small.setVisible(this.bigFor > 0);
+    this.big.setVisible(live && this.bigFor > 0).setTint(Math.floor(this.bigFor * 8) % 2 ? INK.white : INK.yellow);
+    this.small.setVisible(live && this.bigFor > 0);
     hud.set({ score: m.points, goals: m.score, time: m.left });
   }
 
-  /** A hard ball leaves a streak. */
-  private streak(g: Phaser.GameObjects.Graphics, dt: number, cam: number): void {
-    const { ball: b, owner, charged } = this.match;
-    if (dt <= 0) return;
-    if (owner || speedOf(b) < 105 || b.net) {
-      this.trail.shift();
-    } else this.trail.push({ x: b.x, y: b.y, z: b.z });
-    if (this.trail.length > (charged ? 14 : 9)) this.trail.shift();
-    if (charged) return this.blaze(g, cam, charged.shot);
-    this.trail.forEach((p, i) => {
-      const k = i / this.trail.length;
-      g.fillStyle(0xffffff, 0.1 + 0.32 * k).fillCircle(p.x - cam + lean(p.y), p.y - p.z - 5, 1.2 + 2.8 * k);
+  /** A hard ball leaves a streak, and a special one drags fire behind it, or ice. It is read off the tape, so it is there going backwards too. */
+  private streak(g: Phaser.GameObjects.Graphics, flow: number, cam: number): void {
+    const { charged } = this.shown;
+    const tape = this.replay ? this.replay.instants : this.tape.instants;
+    const trail: Array<Instant['ball']> = [];
+    const last = this.replay ? this.replay.index : tape.length - 1;
+    for (let i = last; i >= 0 && trail.length < (charged ? 14 : 9); i -= 2) {
+      const { ball: b, owned, charged: then } = tape[i]!;
+      if (owned || b.net || speedOf(b) < 105 || then !== charged) break;
+      trail.unshift(b);
+    }
+    trail.forEach((p, i) => {
+      const k = (i + 1) / trail.length;
+      const [x, y] = [p.x - cam + lean(p.y), p.y - p.z - 5];
+      if (!charged) {
+        g.fillStyle(0xffffff, 0.1 + 0.32 * k).fillCircle(x, y, 1.2 + 2.8 * k);
+        return;
+      }
+      const flick = Math.sin(this.shown.t * 50 + i * 2.1) * 2 * (1 - k);
+      g.fillStyle(TAIL[charged][Math.min(3, Math.floor((1 - k) * 4))]!, 0.35 + 0.6 * k).fillCircle(x, y + flick, 1.5 + 7 * k);
     });
-  }
-
-  /** A special ball drags fire behind it, or ice. */
-  private blaze(g: Phaser.GameObjects.Graphics, cam: number, shot: keyof typeof TAIL): void {
-    const colours = TAIL[shot];
-    const { ball: b, t } = this.match;
-    this.trail.forEach((p, i) => {
-      const k = (i + 1) / this.trail.length;
-      const flick = Math.sin(t * 50 + i * 2.1) * 2 * (1 - k);
-      g.fillStyle(colours[Math.min(3, Math.floor((1 - k) * 4))]!, 0.35 + 0.6 * k).fillCircle(p.x - cam + lean(p.y), p.y - p.z - 5 + flick, 1.5 + 7 * k);
-    });
-    if (Math.random() < 0.6) this.sand.sparks(b.x, b.y, b.z + 5, 2, colours);
+    const { ball: b } = this.shown;
+    if (charged && Math.random() < flow * 36) this.sand.sparks(b.x, b.y, b.z + 5, 2, TAIL[charged]);
   }
 
   /** The referee keeps up with play along the stand, and never gets in the way. */
-  private referee(dt: number, cam: number): void {
+  private follow(dt: number): void {
     const { ball } = this.match;
     const r = this.ref;
     const want = clamp(ball.x - 34, 30, PITCH.length - 60) - r.x;
@@ -361,8 +474,6 @@ export class MatchScene extends Phaser.Scene {
     r.blow -= dt;
     if (Math.abs(r.speed) > 8) r.face = r.speed > 0 ? 1 : -1;
     else r.face = ball.x > r.x ? 1 : -1;
-    const move = r.blow > 0 ? 'whistle' : Math.abs(r.speed) > 8 ? 'run' : 'idle';
-    this.apito.referee(move, move === 'whistle' ? 0.8 - r.blow : r.clock, r.x, PITCH.back + 9, r.face, cam);
   }
 
   // ------------------------------------------------------------------ full time

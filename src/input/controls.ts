@@ -29,6 +29,11 @@ export class Controls {
   }
 
   step(dt: number, scene: Scene): Order {
+    return this.direct.step(dt, this.read(), scene);
+  }
+
+  /** The stick and the two buttons as they are now, whatever they are on. */
+  read(): Stick {
     const { thumb, intents } = this;
     const on = thumb.on;
     // A tap that came and went between two frames is still a tap.
@@ -45,6 +50,6 @@ export class Controls {
       return s !== undefined && (s.x !== 0 || s.y !== 0 || s.a || s.s);
     };
     if (!used(this.device)) this.device = (['buttons', 'keys', 'pad'] as const).find(used) ?? this.device;
-    return this.direct.step(dt, all[this.device] ?? { x: 0, y: 0, a: false, s: false, sprint: false }, scene);
+    return all[this.device] ?? { x: 0, y: 0, a: false, s: false, sprint: false };
   }
 }

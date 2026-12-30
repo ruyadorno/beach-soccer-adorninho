@@ -25,6 +25,13 @@ describe('the words in every language', () => {
       for (const s of [w.how.move, w.how.likePass, w.how.likeShoot]) expect(tiny(s), s).toBeLessThan(168);
       expect(arcade(w.things.title), w.things.title).toBeLessThan(220);
       for (const [k, s] of Object.entries(w.things)) if (k !== 'title') expect(tiny(s), s).toBeLessThan(172);
+      // The two banners of the power bar, its lines on the page of things, and the row under a replay with its four chips and two gaps.
+      expect(arcade(w.bar.full), w.bar.full).toBeLessThan(200);
+      expect(tiny(w.bar.all), w.bar.all).toBeLessThan(204);
+      for (const s of [w.bar.how, w.bar.best]) expect(tiny(s), s).toBeLessThan(172);
+      expect(arcade(w.replay.title), w.replay.title).toBeLessThan(70);
+      const longer = w.replay.pause.length > w.replay.play.length ? w.replay.pause : w.replay.play;
+      expect(tiny(w.replay.wind) + tiny(longer) + tiny(w.replay.skip) + 54, w.replay.wind).toBeLessThan(236);
       // The banner: its name, and its second line at its longest.
       for (const s of Object.values(w.taken)) expect(arcade(s), s).toBeLessThan(200);
       for (const s of [w.feels.gold, w.feels.ice]) expect(tiny(s), s).toBeLessThan(200);

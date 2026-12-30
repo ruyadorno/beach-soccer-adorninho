@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import type { Man } from '../game/man';
-import { POWERS, type Power, type Powers, type Thing } from '../game/powers';
+import { POWERS, type Power, type Thing } from '../game/powers';
+import type { Seen } from '../game/replay';
 import { GLOW, POWER } from '../tuning';
 import { DEPTH, lean } from './arena';
 
@@ -15,6 +15,8 @@ const LIGHT: Readonly<Record<Power, readonly [number, number]>> = {
   crab: [0xffe0b8, 0xf04828],
   jelly: [0xf0c8ff, 0x9038e0],
 };
+
+const SUPER = [0xfff27a, 0xff9a1c] as const;
 
 interface Spark {
   x: number;
@@ -36,7 +38,7 @@ export class Things {
   private readonly ice: Phaser.GameObjects.Graphics;
   private sparks: Spark[] = [];
   private rings: Array<{ x: number; y: number; age: number; colour: number }> = [];
-  private landed = new WeakSet<Thing>();
+  private landed = new Set<string>();
 
   constructor(scene: Phaser.Scene) {
     this.sprites = Array.from({ length: POWER.most }, () => scene.add.sprite(0, 0, 'things', 0).setOrigin(0.5, 1).setVisible(false));
@@ -46,8 +48,13 @@ export class Things {
     this.ice = scene.add.graphics().setDepth(DEPTH.over - 2);
   }
 
-  taken(kind: Power, man: Man): void {
-    this.burst(man.x, man.y, 14, 26, LIGHT[kind]);
+  taken(kind: Power, at: { x: number; y: number }): void {
+    this.burst(at.x, at.y, 14, 26, LIGHT[kind]);
+  }
+
+  /** The power bar is full. */
+  fired(at: { x: number; y: number }): void {
+    this.burst(at.x, at.y, 22, 44, SUPER);
   }
 
   private burst(x: number, y: number, z: number, n: number, [light, rim]: readonly [number, number]): void {
@@ -74,10 +81,10 @@ export class Things {
     g.lineStyle(2, rim, (0.6 + 0.4 * pulse) * k).strokeEllipse(x, y, 26 + pulse * 6, 10 + pulse * 2);
   }
 
-  update(dt: number, t: number, cam: number, powers: Powers, men: readonly Man[]): void {
+  update(dt: number, t: number, cam: number, things: readonly Thing[], men: readonly Seen[]): void {
     const g = this.ground.clear();
     this.sprites.forEach((s, i) => {
-      const it = powers.things[i];
+      const it = things[i];
       // It blinks before it goes.
       const seen = it !== undefined && (it.age < POWER.stays - 3 || Math.floor(it.age * 7) % 2 === 0);
       s.setVisible(seen);
@@ -88,8 +95,8 @@ export class Things {
       s.setPosition(Math.round(x), Math.round(it.y - hop)).setDepth(DEPTH.play + it.y).setFrame(row(it.kind) * 4 + (Math.floor(t * 6) % 4));
       this.shine(g, x, it.y, t, it.kind, (1 - high) * (seen ? 1 : 0.45));
       g.fillStyle(0x6a3c28, 0.3).fillEllipse(x, it.y, 18, 6);
-      if (high === 0 && !this.landed.has(it)) {
-        this.landed.add(it);
+      if (high === 0 && !this.landed.has(`${it.x},${it.y}`)) {
+        this.landed.add(`${it.x},${it.y}`);
         this.burst(it.x, it.y, 6, 14, LIGHT[it.kind]);
       }
       // On its way down it leaves a tail, and then sparkles rise around it.
@@ -109,7 +116,11 @@ export class Things {
     for (const m of men) {
       const x = m.x - cam + lean(m.y);
       const y = m.y - m.z;
-      const felt: Array<[Power, number]> = m.boosts.map((b) => [b.kind, b.left]);
+      const felt: Array<[Power, number]> = [];
+      for (const b of m.boosts) {
+        if (b.kind === 'super') this.aura(g, dt, t, x, m, b.left);
+        else felt.push([b.kind, b.left]);
+      }
       if (m.loaded) felt.push([m.loaded.shot === 'meteor' ? 'gold' : 'ice', m.loaded.left]);
       felt.forEach(([k, left], i) => show(k, left, x + (i - (felt.length - 1) / 2) * 15, y - 58));
       if (m.frozen > 0) {
@@ -123,6 +134,17 @@ export class Things {
     }
     for (; n < this.icons.length; n++) this.icons[n]!.setVisible(false);
 
+  }
+
+  /** At his best he shines: a ring of light at his feet and sparkles all the way up. It blinks before it ends. */
+  private aura(g: Phaser.GameObjects.Graphics, dt: number, t: number, x: number, m: Seen, left: number): void {
+    if (left < 2 && Math.floor(left * 7) % 2 === 0) return;
+    const [light, rim] = SUPER;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 9);
+    g.fillStyle(rim, 0.3).fillEllipse(x, m.y, 40 + pulse * 6, 15 + pulse * 2);
+    g.fillStyle(light, 0.6).fillEllipse(x, m.y, 28 + pulse * 4, 10 + pulse * 2);
+    g.lineStyle(2, rim, 0.9).strokeEllipse(x, m.y, 34 + pulse * 8, 13 + pulse * 3);
+    if (Math.random() < dt * 26) this.sparks.push({ x: m.x + (Math.random() * 2 - 1) * 17, y: m.y, z: m.z + Math.random() * 34, vx: 0, vz: 26 + Math.random() * 22, age: 0, life: 0.4 + Math.random() * 0.4, colour: [0xffffff, light, rim][Math.floor(Math.random() * 3)]! });
   }
 
   private sparkle(dt: number, cam: number): void {

@@ -85,7 +85,7 @@ export class Arena {
       g.s.setFrame(g.row * 3 + Math.round(Math.sin(t * 5 + i)) + 1);
     });
     for (const side of ['left', 'right'] as const) {
-      const b = this.bulge?.side === side ? this.bulge : undefined;
+      const b = this.bulge?.side === side && t >= this.bulge.at ? this.bulge : undefined;
       const push = b ? Math.min(3, Math.round(3.4 * Math.exp(-(t - b.at) * 1.7))) : 0;
       this.nets[side].setFrame(push > 0 && b ? 1 + b.row * 3 + push - 1 : 0);
     }

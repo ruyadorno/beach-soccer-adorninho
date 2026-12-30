@@ -44,6 +44,8 @@ export const PT: Words = {
   },
   feels: { us: 'SEU TIME', them: 'RIVAIS', gold: 'PRÓXIMO CHUTE: METEORO', ice: 'PRÓXIMO CHUTE: GELO' },
   stats: { pace: 'RITMO', shot: 'CHUTE', touch: 'TOQUE', steal: 'BOTE', guard: 'DEFESA' },
+  bar: { full: 'BARRA CHEIA!', all: 'TUDO+3 POR 12 SEGUNDOS', how: 'BARRA: ENCHE COM CADA JOGADA.', best: 'BICICLETA ENCHE MAIS RÁPIDO' },
+  replay: { title: 'REPLAY', wind: 'VOLTA/AVANÇA', pause: 'PAUSA', play: 'SEGUE', skip: 'PULAR' },
   match: { goal: 'GOL!', bicycle: 'BICICLETA!', volley: 'VOLEIO!', header: 'DE CABEÇA!', against: 'GOL DELES', own: 'GOL CONTRA', foul: 'FALTA!', golden: 'GOL DE OURO', kickoff: 'PRONTO?', end: 'FIM DE JOGO', meteor: 'METEORO!', frost: 'CHUTE DE GELO!' },
   over: { won: 'VITÓRIA!', lost: 'GAME OVER', drawn: 'EMPATE', again: 'JOGAR DE NOVO', title: 'INÍCIO', points: 'PONTOS' },
   pause: { title: 'PAUSA', resume: 'CONTINUAR', sound: 'SOM', music: 'MÚSICA', on: 'SIM', off: 'NÃO', restart: 'RECOMEÇAR', quit: 'SAIR', language: 'IDIOMA', back: 'VOLTAR' },

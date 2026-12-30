@@ -7,7 +7,7 @@ import { GLOW } from '../tuning';
 import { INK } from './ui';
 
 const HIGH = 25;
-const TOP = 24;
+const TOP = 32;
 const GOOD = 0x8cf0a0;
 
 /** What the second line says: who feels it and by how much, or what the next shot will be. */
@@ -36,13 +36,24 @@ export class Banner {
     this.box = scene.add.container(0, TOP, [this.back, this.icon, this.name, this.what]).setDepth(1990).setVisible(false);
   }
 
+  /** The power bar is full. */
+  full(): void {
+    this.icon.setVisible(false);
+    this.put(STR.bar.full, STR.bar.all, true);
+  }
+
   show(kind: Power, by: Man): void {
     // Good news for Adorninho's side in yellow and green, bad news in pink.
     const good = (by.side === 0) === (kind !== 'jelly');
-    this.icon.setFrame(POWERS.indexOf(kind));
-    this.name.setText(STR.taken[kind]).setTint(good ? INK.yellow : INK.pink);
-    this.what.setText(effect(kind, by)).setTint(good ? GOOD : INK.white);
-    const w = Math.round(30 + Math.max(this.name.width, this.what.width));
+    this.icon.setFrame(POWERS.indexOf(kind)).setVisible(true);
+    this.put(STR.taken[kind], effect(kind, by), good);
+  }
+
+  private put(name: string, what: string, good: boolean): void {
+    const left = this.icon.visible ? 24 : 7;
+    this.name.setText(name).setTint(good ? INK.yellow : INK.pink).setX(left);
+    this.what.setText(what).setTint(good ? GOOD : INK.white).setX(left);
+    const w = Math.round(left + 6 + Math.max(this.name.width, this.what.width));
     this.back.clear().fillStyle(INK.dark, 0.9).fillRect(0, 0, w, HIGH).lineStyle(1, good ? INK.yellow : INK.pink, 1).strokeRect(1, 1, w - 2, HIGH - 2);
     this.box.setData('x', Math.round((VIEW - w) / 2));
     this.age = 0;

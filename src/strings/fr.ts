@@ -44,6 +44,8 @@ export const FR: Words = {
   },
   feels: { us: 'TON ÉQUIPE', them: 'RIVAUX', gold: 'PROCHAIN TIR: MÉTÉORE', ice: 'PROCHAIN TIR: GLACE' },
   stats: { pace: 'VITESSE', shot: 'TIR', touch: 'TOUCHE', steal: 'TACLE', guard: 'GARDE' },
+  bar: { full: 'BARRE PLEINE!', all: 'TOUT+3 PENDANT 12 SECONDES', how: 'BARRE: CHAQUE GESTE LA REMPLIT.', best: 'LE RETOURNÉ, BIEN PLUS' },
+  replay: { title: 'RALENTI', wind: 'RECUL/AVANCE', pause: 'PAUSE', play: 'LECTURE', skip: 'PASSER' },
   match: { goal: 'BUT!', bicycle: 'RETOURNÉ!', volley: 'VOLÉE!', header: 'DE LA TÊTE!', against: 'BUT CONTRE', own: 'CONTRE SON CAMP', foul: 'FAUTE!', golden: 'BUT EN OR', kickoff: 'PRÊT?', end: 'TERMINÉ', meteor: 'MÉTÉORE!', frost: 'TIR DE GLACE!' },
   over: { won: 'GAGNÉ!', lost: 'GAME OVER', drawn: 'MATCH NUL', again: 'REJOUER', title: 'ACCUEIL', points: 'POINTS' },
   pause: { title: 'PAUSE', resume: 'REPRENDRE', sound: 'SON', music: 'MUSIQUE', on: 'OUI', off: 'NON', restart: 'RECOMMENCER', quit: 'QUITTER', language: 'LANGUE', back: 'RETOUR' },

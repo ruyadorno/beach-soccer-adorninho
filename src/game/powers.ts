@@ -19,7 +19,7 @@ export interface Thing {
 
 /** What a power does to somebody's stats, and for how long. */
 export interface Boost {
-  kind: Power;
+  kind: Power | 'super';
   left: number;
   stats: Partial<Stats>;
 }

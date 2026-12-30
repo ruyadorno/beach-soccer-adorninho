@@ -223,6 +223,46 @@ export const GLOW = { /** Sparkles a second. */ sparkles: 9, rays: 8, /** Second
 /** The title: he takes the ball up and down the pitch behind the menu. */
 export const STROLL = { /** Where he turns back, from each goal line. */ turn: 135, /** Rows he stays between, under the menu and out of the water. */ from: 172, to: 192, /** How far ahead of him the view looks, which keeps his face clear of the menu, and how fast it catches up. */ ahead: 122, swing: 2.5, ease: 2.2 } as const;
 
+/** A goal of ours, seen again. Seconds, and speeds as shares of the real one. */
+export const REPLAY = {
+  /** What is remembered, how long before the kick it begins and at the least before the goal, and what is shown after the goal. */
+  keep: 9,
+  before: 2,
+  least: 3,
+  after: 1.2,
+  /** How long everybody celebrates first. */
+  wait: 2.4,
+  pace: 0.9,
+  /** Around the kick, this long either side of it. */
+  slow: 0.4,
+  around: 0.28,
+  /** The joystick all the way back, and all the way forward. */
+  back: 2,
+  fast: 3,
+  dead: 0.25,
+} as const;
+
+/**
+ * Adorninho's power bar, from 0 to 1. Everything he does puts something in it, and the harder the move the more.
+ * Full, it makes him better at everything until it has run out.
+ */
+export const BAR = {
+  try: 0.01,
+  pass: 0.03,
+  shoot: 0.04,
+  /** A volley or a header out of the run of play. */
+  air: 0.06,
+  steal: 0.06,
+  save: 0.08,
+  take: 0.04,
+  lob: 0.12,
+  volley: 0.22,
+  bike: 0.3,
+  goal: 0.12,
+  seconds: 12,
+  stats: { pace: 3, shot: 3, touch: 3, steal: 3, guard: 3 },
+} as const;
+
 /** How far past its edge a button still hears a finger, in design pixels of the frame. */
 export const TOUCH = { reach: { up: 20, side: 60, down: 60 } } as const;
 

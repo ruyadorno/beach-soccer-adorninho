@@ -6,7 +6,7 @@ Two-a-side beach soccer with Adorninho, on the console of [Adorninho's Escape](h
 
 ![A meteor bicycle kick in the proof of concept](docs/design/clip-poc.gif)
 
-The clip runs in the game, from a position set up for it. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
+The clip runs in the game, from a position set up for it, and then winds its replay. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
 
 ## Playing it
 
@@ -39,11 +39,15 @@ Things drop on the sand every 10 to 15 seconds, and whoever runs over one has it
 | Crab | Slows the other side down |
 | Jellyfish | Slows whoever steps on it |
 
+Everything Adorninho does puts something in the power bar under the score, and special moves put in the most: a bicycle fills nearly a third of it. Full, it adds 3 to all his stats for 12 seconds of play.
+
+A goal of ours is shown again after the celebration. The joystick winds it back or plays it faster, yellow pauses it and green skips it.
+
 ## How it is built
 
 Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.
 
-- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides, `powers.ts` what turns up on the sand. The same seed and the same orders always play the same match.
+- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides, `powers.ts` what turns up on the sand, `replay.ts` the tape the picture is drawn from and the goals seen again. The same seed and the same orders always play the same match.
 - `src/tuning.ts`: every speed, distance and timing.
 - `src/input/`: the joystick (`thumb.ts`), the two buttons (`intents.ts`), and one controller that a thumb, a keyboard and a gamepad all go through (`keys.ts`, `controls.ts`).
 - `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.

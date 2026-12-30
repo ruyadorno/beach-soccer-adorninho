@@ -58,7 +58,7 @@ export class Layer {
   }
 
   /** A row of hints along the bottom: chips that match the buttons on the frame, each followed by what it does here. */
-  legend(items: Array<{ intents: Hint[]; text: string }>, y = VIEW - 13): void {
+  legend(items: Array<{ intents: Hint[]; text: string }>, y = VIEW - 13): Phaser.GameObjects.BitmapText[] {
     this.add(this.scene.add.rectangle(0, y - 4, VIEW, 17, 0x0a0618, 0.7).setOrigin(0, 0), this.depth - 0.1);
     const labels = items.map((i) => this.text(0, y, i.text, INK.white, 'tiny', 0));
     const widths = items.map((i, k) => i.intents.length * 8 + 2 + labels[k]!.width);
@@ -68,5 +68,17 @@ export class Layer {
       labels[k]!.x = x + item.intents.length * 8 + 2;
       x += widths[k]! + 12;
     });
+    return labels;
   }
+}
+
+/** Adorninho's power bar. `t` makes it flash while it is running out; leave it at nought for a bar that is filling. */
+export function powerBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, full: number, t: number): void {
+  const wide = Math.round((w - 4) * full);
+  g.fillStyle(INK.dark, 0.9).fillRect(x, y, w, 8);
+  g.lineStyle(1, t && Math.floor(t * 8) % 2 ? INK.white : 0x8a7ad8, 1).strokeRect(x + 0.5, y + 0.5, w - 1, 7);
+  g.fillStyle(0x4a3a78, 1).fillRect(x + 2, y + 2, w - 4, 4);
+  if (wide <= 0) return;
+  g.fillStyle(t ? (Math.floor(t * 8) % 2 ? 0xfff27a : 0xff9a1c) : full > 0.75 ? 0xff9a1c : 0xf0c028, 1).fillRect(x + 2, y + 2, wide, 4);
+  g.fillStyle(INK.white, 0.6).fillRect(x + 2, y + 2, wide, 1);
 }
