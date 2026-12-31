@@ -55,7 +55,7 @@ def pose_of(who, club, anim, i):
 
 
 def path_of(pose):
-    src = open(os.path.join(HERE, 'figure.py')).read() + open(os.path.join(HERE, 'sdf.py')).read() + open(os.path.join(HERE, 'code_kit.py')).read()
+    src = open(os.path.join(HERE, 'figure.py')).read() + open(os.path.join(HERE, 'sdf.py')).read() + open(os.path.join(HERE, 'code_kit.py')).read().split('def dye')[0]
     key = hashlib.sha1((hashlib.sha1(src.encode()).hexdigest() + json.dumps(pose, sort_keys=True)).encode()).hexdigest()
     return os.path.join(CACHE, key + '.png')
 

@@ -1,44 +1,49 @@
 import Phaser from 'phaser';
-import { ADORNINHO, BIA, JAMANTA, PORKS, TRANCA, VULTURES } from '../game/squads';
+import { DEBUG } from '../app';
 import { LANG } from '../strings';
 import { SCENERY } from '../views/scenery';
+import { loadPeople, loadStand } from '../views/wardrobe';
 
-/** Loads what every other scene needs, then hands over. */
+/** Loads what the title and the choosers need, then hands over. The people of a match are loaded for it. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
   preload(): void {
-    this.load.setPath('assets');
-    this.load.bitmapFont('arcade', 'fonts/arcade.png', 'fonts/arcade.xml');
-    this.load.bitmapFont('tiny', 'fonts/tiny.png', 'fonts/tiny.xml');
-    const person = { frameWidth: 80, frameHeight: 72 };
-    for (const p of [ADORNINHO, TRANCA, BIA, JAMANTA]) this.load.spritesheet(p.id, `sprites/${p.id}.png`, person);
-    this.load.spritesheet('apito', 'sprites/apito.png', person);
-    this.load.json('people', 'sprites/people.json');
-    this.load.spritesheet('ball', 'sprites/ball.png', { frameWidth: 12, frameHeight: 12 });
-    this.load.spritesheet('flags', 'sprites/flags.png', { frameWidth: 16, frameHeight: 24 });
-    this.load.spritesheet('things', 'sprites/things.png', { frameWidth: 26, frameHeight: 26 });
-    this.load.spritesheet('thing-icons', 'sprites/thing-icons.png', { frameWidth: 14, frameHeight: 14 });
-    for (const k of ['meteor', 'frost']) this.load.spritesheet(`ball-${k}`, `sprites/ball-${k}.png`, { frameWidth: 14, frameHeight: 14 });
-    for (const k of ['shadow-26', 'shadow-11']) this.load.image(k, `sprites/${k}.png`);
-    for (const c of [VULTURES, PORKS]) {
-      this.load.image(`crest-${c.id}`, `sprites/crest-${c.id}.png`);
-      this.load.image(`crest-big-${c.id}`, `sprites/crest-big-${c.id}.png`);
-    }
-    const { crowd, boards, goal } = SCENERY;
-    for (const k of ['crowd', 'crowd-goal']) this.load.spritesheet(k, `scenery/${k}.png`, { frameWidth: crowd.w, frameHeight: crowd.h });
-    this.load.spritesheet('boards', 'scenery/boards.png', { frameWidth: boards.w, frameHeight: boards.h });
+    const sheet = (key: string, path: string, w: number, h: number = w): void => void this.load.spritesheet(key, `assets/${path}.png`, { frameWidth: w, frameHeight: h });
+    const image = (key: string, path: string): void => void this.load.image(key, `assets/${path}.png`);
+    this.load.bitmapFont('arcade', 'assets/fonts/arcade.png', 'assets/fonts/arcade.xml');
+    this.load.bitmapFont('tiny', 'assets/fonts/tiny.png', 'assets/fonts/tiny.xml');
+    this.load.json('people', 'assets/people/people.json');
+    loadPeople(this, ['adorninho']);
+    image('raw-everybody', 'people/everybody');
+    sheet('apito', 'people/apito', 80, 72);
+    sheet('own', 'people/own', 80, 72);
+    sheet('ball', 'sprites/ball', 12);
+    sheet('flags', 'sprites/flags', 16, 24);
+    sheet('things', 'sprites/things', 26);
+    sheet('thing-icons', 'sprites/thing-icons', 14);
+    sheet('stickers', 'sprites/stickers', 38);
+    for (const k of ['meteor', 'frost']) sheet(`ball-${k}`, `sprites/ball-${k}`, 14);
+    for (const k of ['shadow-26', 'shadow-11']) image(k, `sprites/${k}`);
+    for (const n of [15, 30, 44]) sheet(`crests-${n}`, `sprites/crests-${n}`, n);
+    const { boards, goal } = SCENERY;
+    loadStand(this, 0);
+    sheet('boards', 'scenery/boards', boards.w, boards.h);
     for (const side of ['left', 'right']) {
-      this.load.spritesheet(`goal-${side}-back`, `scenery/goal-${side}-back.png`, { frameWidth: goal.w, frameHeight: goal.h });
-      for (const part of ['top', 'front']) this.load.image(`goal-${side}-${part}`, `scenery/goal-${side}-${part}.png`);
+      sheet(`goal-${side}-back`, `scenery/goal-${side}-back`, goal.w, goal.h);
+      for (const part of ['top', 'front']) image(`goal-${side}-${part}`, `scenery/goal-${side}-${part}`);
     }
-    for (const k of ['sand', 'lines', 'sky']) this.load.image(k, `scenery/${k}.png`);
-    this.load.image('title', `scenery/title-${LANG}.png`);
+    for (const k of ['sand', 'lines', 'sky-noon', 'sky-sunset', 'sky-night']) image(k, `scenery/${k}`);
+    for (const k of ['beach', 'beach-2', 'kiosk', 'poster', 'table', 'paper', 'cup']) image(`story-${k}`, `story/${k}`);
+    image('title', `scenery/title-${LANG}`);
   }
 
   create(): void {
-    this.scene.start(new URLSearchParams(location.search).has('match') ? 'Match' : 'Title');
+    // `?debug&scene=Tips` opens on a scene, for a look at it.
+    const params = new URLSearchParams(location.search);
+    const asked = DEBUG ? params.get('scene') : null;
+    this.scene.start(asked ?? 'Title', DEBUG && params.get('data') ? (JSON.parse(params.get('data')!) as object) : undefined);
   }
 }

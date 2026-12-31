@@ -1,5 +1,6 @@
 
 import type { Intents } from '../input/intents';
+import type { Thumb } from '../input/thumb';
 import { STR } from '../strings';
 
 /**
@@ -8,8 +9,6 @@ import { STR } from '../strings';
  * share sheet only from inside a tap, which the game loop, a frame later, is not.
  */
 export interface ShareCard {
-  /** What is being shared, for the counter: a run, the game, a sticker, the album. */
-  what: 'run' | 'game' | 'sticker' | 'album';
   /** Paints the picture. Called once, when the sheet opens. */
   picture: () => Promise<HTMLCanvasElement>;
   /** The text that goes with it, its link included. */
@@ -74,7 +73,7 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export function setupShareSheet(view: HTMLElement, intents: Intents): void {
+export function setupShareSheet(view: HTMLElement, intents: Intents, thumb: Thumb): void {
   const root = document.createElement('div');
   root.id = 'share';
   root.hidden = true;
@@ -145,7 +144,6 @@ export function setupShareSheet(view: HTMLElement, intents: Intents): void {
   const sendButton = canSend ? button(STR.share.send, () => void send()) : undefined;
   button(STR.share.copy, () => {
     if (!card) return;
-    const what = card.what;
     void copy(card.text).then((ok) => {
       if (!ok) return;
       say(STR.share.copied);
@@ -213,31 +211,48 @@ export function setupShareSheet(view: HTMLElement, intents: Intents): void {
     close,
   };
 
-  // The three buttons of the frame work the sheet too: Duck and Jump choose, Sprint presses.
+  // The console works the sheet too: the joystick chooses, green presses and yellow closes.
+  const move = (step: 1 | -1): void => {
+    let tries = buttons.length;
+    do focus = (focus + step + buttons.length) % buttons.length;
+    while (buttons[focus]!.disabled && --tries > 0);
+    paintFocus();
+  };
   intents.onChange((intent, down) => {
     if (!open) return;
-    if (intent === 'sprint') {
-      if (down) {
-        armed = true;
-        auto = false;
-      } else if (armed) {
-        armed = false;
-        buttons[focus]?.click();
-      } else letGo();
+    if (intent === 'pass') {
+      if (down) close();
       return;
     }
-    if (!down) return;
-    const step = intent === 'duck' ? 1 : -1;
-    do focus = (focus + step + buttons.length) % buttons.length;
-    while (buttons[focus]!.disabled);
-    paintFocus();
+    if (down) {
+      armed = true;
+      auto = false;
+    } else if (armed) {
+      armed = false;
+      buttons[focus]?.click();
+    } else letGo();
+  });
+  let pushed = false;
+  thumb.onChange(() => {
+    const far = Math.max(Math.abs(thumb.x), Math.abs(thumb.y));
+    if (far < 0.35) pushed = false;
+    if (!open || pushed || far < 0.55) return;
+    pushed = true;
+    const [flat, up] = [Math.abs(thumb.x) > Math.abs(thumb.y), thumb.y < 0];
+    move((flat ? thumb.x < 0 : up) ? -1 : 1);
   });
   // A tap on the play view opens the sheet as well as a button does, and is let go like this.
   window.addEventListener('pointerup', letGo);
   window.addEventListener('keydown', (e) => {
-    if (open && e.code === 'Escape') {
-      e.stopImmediatePropagation();
-      close();
-    }
+    if (!open || e.repeat) return;
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code] as 1 | -1 | undefined;
+    const press = e.code === 'KeyS' || e.code === 'Enter' || e.code === 'Space';
+    if (!step && !press && e.code !== 'KeyA' && e.code !== 'Escape') return;
+    // Nothing of this is for the game behind it, nor for a button that was clicked before.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (step) move(step);
+    else if (press) buttons[focus]?.click();
+    else close();
   }, true);
 }

@@ -16,6 +16,7 @@ export interface Goal {
   fired: boolean;
   /** In the last seconds of the last period, or the golden goal. */
   late: boolean;
+  period: number;
 }
 
 /** What Adorninho and his side did in one match. */
@@ -29,8 +30,9 @@ export class Tally {
   penaltiesSaved = 0;
   /** The most goals they were behind by. */
   behind = 0;
-  /** The sea gave him the ball back. */
+  /** He scored with a ball the sea had just given back. */
   wave = false;
+  private gift = -99;
   /** When the ball last came off a board. */
   board = -9;
   private pass = -9;
@@ -49,7 +51,7 @@ export class Tally {
   }
 
   got(by: Man, t: number): void {
-    if (by.who.id === 'adorninho' && t - this.afloat < STICKER.wave) this.wave = true;
+    if (by.who.id === 'adorninho' && t - this.afloat < STICKER.wave) this.gift = t;
     // A pass that a rival gets hold of is nobody's assist.
     if (by.side === 1 || by.who.id === 'adorninho') this.pass = -9;
     this.board = -9;
@@ -64,6 +66,7 @@ export class Tally {
     this.behind = Math.max(this.behind, m.score[1] - m.score[0]);
     if (last.side !== 0) return;
     const hero = last.by === m.hero;
+    if (hero && m.t - this.gift < STICKER.gift) this.wave = true;
     this.goals.push({
       by: last.own ? 'own' : hero ? 'hero' : 'mate',
       kind: last.kind,
@@ -71,6 +74,7 @@ export class Tally {
       board: m.t - this.board < STICKER.board,
       assist: !hero && !last.own && m.t - this.pass < STICKER.assist,
       fired: m.fired,
+      period: m.period,
       late: m.golden || (m.lastPeriod && m.left <= STICKER.late),
     });
   }

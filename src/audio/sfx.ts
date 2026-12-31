@@ -128,6 +128,18 @@ const EFFECTS = {
   ooh: () => hiss({ from: 480, to: 760, dur: 0.6, gain: 0.35 }),
   won: () => tune(['C5', 'C5', 'C5', 'E5', 'G5', 'F5', 'G5', 'C6'], 0.12),
   over: () => tune(['B4', 'G4', 'E4', 'B3'], 0.22, { type: 'triangle', gain: 0.3 }),
+  save: () => {
+    tone({ type: 'sine', from: 210, to: 70, dur: 0.12, gain: 0.5 });
+    hiss({ from: 700, to: 1300, dur: 1.1, gain: 0.35 });
+  },
+  sticker: () => tune(['A5', 'C#6', 'E6', 'A6'], 0.06, { type: 'triangle', gain: 0.28 }),
+  // The story: a letter as it is written, and somebody amazed.
+  say: () => tone({ from: 940, dur: 0.035, gain: 0.06 }),
+  wow: () => tune(['G4', 'C5', 'E5'], 0.07, { type: 'triangle', gain: 0.2 }),
+  firework: () => {
+    tone({ type: 'sine', from: 300, to: 1250, dur: 0.35, gain: 0.08 });
+    hiss({ at: 0.36, from: 2600, to: 400, dur: 0.5, gain: 0.3 });
+  },
   blip: () => tone({ from: 660, dur: 0.05, gain: 0.14 }),
   confirm: () => tune(['B5', 'E6'], 0.06, { gain: 0.18 }),
 } as const;

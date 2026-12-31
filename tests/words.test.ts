@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gift } from '../src/game/powers';
+import { CLUBS } from '../src/game/clubs';
+import { PEOPLE } from '../src/game/squads';
+import { STICKERS } from '../src/game/stickers';
+import { TIPS } from '../src/game/tips';
 import { WORDS } from '../src/strings';
 import { formatHud } from '../src/ui/hud';
 
@@ -41,10 +45,64 @@ describe('the words in every language', () => {
         const line = stats.map(([k, v]) => `${w.stats[k]}${v > 0 ? '+' : ''}${v}`).join(' ');
         for (const n of names) expect(tiny(`${n}: ${line}`), line).toBeLessThan(204);
       }
-      for (const s of [w.title.play, w.title.controls]) expect(arcade(s), s).toBeLessThan(98);
+      for (const [k, s] of Object.entries(w.title)) if (k !== 'choose' && k !== 'ok') expect(arcade(k === 'album' ? `${s} 20/20` : s), s).toBeLessThan(150);
+      const row = (...words: string[]): number => words.reduce((n, s) => n + tiny(s) + 10, 0) + 12 * (words.length - 1);
+      // Before a match.
+      for (const s of [w.pick.club, w.pick.mate, ...w.cup.rounds, w.album.title, w.scores.title]) expect(arcade(s), s).toBeLessThan(220);
+      for (const s of [w.pick.same, w.pick.randomLine]) expect(tiny(s), s).toBeLessThan(230);
+      expect(row(w.pick.choose, w.pick.ok, w.pick.back)).toBeLessThan(236);
+      expect(row(w.pick.choose, w.how.go, w.pick.back)).toBeLessThan(236);
+      expect(row(w.cup.go, w.cup.leave)).toBeLessThan(236);
+      expect(row(w.album.choose, w.album.see, w.album.back)).toBeLessThan(236);
+      expect(tiny(w.cup.next), w.cup.next).toBeLessThan(96);
+      expect(Object.keys(w.clubs)).toEqual(CLUBS);
+      for (const s of Object.values(w.clubs)) {
+        const cut = s.indexOf(' ');
+        for (const half of cut < 0 ? [s] : [s.slice(0, cut), s.slice(cut + 1)]) expect(Math.min(arcade(half), tiny(half)), s).toBeLessThan(74);
+      }
+      expect(Object.keys(w.people).toSorted()).toEqual([...PEOPLE].toSorted());
+      for (const s of Object.values(w.people)) expect(tiny(s), s).toBeLessThan(148);
+      // In a match.
+      const d = w.during;
+      for (const s of [d.period, d.ended, d.penalty, d.penalties, d.shoot, d.save, d.saved, d.missed]) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
+      expect(arcade(`${d.each}. ${d.shoot}`)).toBeLessThan(238);
+      expect(arcade(`${d.each}. ${d.save}`)).toBeLessThan(238);
+      expect(row(d.aim, d.hold)).toBeLessThan(236);
+      expect(row(d.move, d.dive)).toBeLessThan(236);
+      expect(tiny(d.practice), d.practice).toBeLessThan(120);
+      // After it.
+      expect(arcade(w.tally.title), w.tally.title).toBeLessThan(190);
+      for (const s of [`${w.tally.goals} 10 X 1,000`, `${w.tally.air} 10 X 500`, w.tally.clear, w.tally.all]) expect(tiny(s), s).toBeLessThan(140);
+      expect(tiny(`3-2 ${w.tally.pens}`), w.tally.pens).toBeLessThan(90);
+      for (const s of [w.lost.title, w.won.title]) expect(arcade(s) * 2, s).toBeLessThan(204);
+      for (const s of w.lost.reached) expect(s.length > 24 ? tiny(s) : arcade(s), s).toBeLessThan(196);
+      expect(tiny(w.lost.line), w.lost.line).toBeLessThan(196);
+      for (const s of [...w.story.captions, ...w.won.lines]) {
+        const lines = s.split('\n');
+        expect(lines.length, s).toBeLessThanOrEqual(2);
+        for (const l of lines) expect(arcade(l), l).toBeLessThan(228);
+      }
+      for (const s of w.story.poster) expect(Math.min(arcade(s), tiny(s)), s).toBeLessThan(93);
+      expect(Math.min(arcade(w.story.banner), tiny(w.story.banner)), w.story.banner).toBeLessThan(135);
+      expect(arcade(w.story.list), w.story.list).toBeLessThan(150);
+      expect(row(w.story.next, w.story.skip)).toBeLessThan(236);
+      for (const s of [w.initials.title, w.initials.champion]) expect(arcade(s), s).toBeLessThan(230);
+      for (const s of w.scores.reached) expect(tiny(s), s).toBeLessThan(80);
+      for (const s of [w.scores.dare.replace('{name}', 'WWW').replace('{score}', '188,888'), w.scores.beaten.replace('{name}', 'WWW'), w.scores.empty]) expect(tiny(s), s).toBeLessThan(230);
+      // The tips and the album.
+      expect(Object.keys(w.tips.list)).toEqual([...TIPS]);
+      for (const [title, ...lines] of Object.values(w.tips.list)) {
+        expect(arcade(title!), title).toBeLessThan(170);
+        for (const l of lines) expect(tiny(l), l).toBeLessThan(218);
+      }
+      expect(Object.keys(w.stickers)).toEqual(STICKERS.map((s) => s.id));
+      for (const { name, how } of [...Object.values(w.stickers), { name: w.album.secret, how: w.album.secretHow }]) {
+        expect(arcade(name.toUpperCase()), name).toBeLessThan(232);
+        expect(tiny(name.toUpperCase()), name).toBeLessThan(160);
+        expect(tiny(how.toUpperCase()), how).toBeLessThan(234);
+      }
       for (const s of Object.values(w.match)) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
       for (const s of [w.match.bicycle, w.match.volley, w.match.header, w.match.own, w.match.meteor, w.match.frost]) expect(arcade(`${s} ADORNINHO`), s).toBeLessThan(236);
-      for (const s of Object.values(w.over)) expect(arcade(s), s).toBeLessThan(176);
     });
   }
 });

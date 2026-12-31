@@ -8,26 +8,34 @@ import { overBar, speedOf } from '../game/ball';
 import { Match, type MatchEvent } from '../game/match';
 import { BAD } from '../game/powers';
 import { type Instant, type Referee, Replay, Tape } from '../game/replay';
+import { type Order, type Person, STILL } from '../game/man';
 import { clamp } from '../game/rng';
 import { seaEdge } from '../game/sea';
-import { ADORNINHO, BIA, BOARDS, type Board, JAMANTA, PORKS, TRANCA, VULTURES, boardFor } from '../game/squads';
+import { BOARDS, PEOPLE, type Board, type PersonId, boardFor, personOf } from '../game/squads';
+import { addStickers, earnedBy, earnedIn } from '../game/stickers';
+import { fill, points } from '../game/share';
+import { isoDay } from '../game/leaderboard';
+import { CLUBS, type ClubId, codeOf, kitsFor } from '../game/clubs';
+import { type Cup, isChampion, isIn, played, rivalOf, roundOf } from '../game/cup';
 import { Controls } from '../input/controls';
 import { intents } from '../input/intents';
 import { keys } from '../input/keys';
-import { freshMenu, readMenu } from '../input/menu';
+import { freshMenu, readPick } from '../input/menu';
 import { thumb } from '../input/thumb';
 import { storage } from '../storage';
 import { STR } from '../strings';
-import { GOAL, MATCH, PITCH, REPLAY } from '../tuning';
+import { CUP, GOAL, MATCH, PENALTY, PITCH, REPLAY } from '../tuning';
 import { hud } from '../ui/hud';
 import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
-import { Figure, type Sheets } from '../views/people';
+import { Figure } from '../views/people';
 import { Holder } from '../views/holder';
 import { Sandstorm } from '../views/sandstorm';
 import { Banner } from '../views/banner';
 import { Things } from '../views/things';
+import { StickerToast } from '../views/stickerToast';
 import { INK, Layer, powerBar } from '../views/ui';
+import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf } from '../views/wardrobe';
 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
@@ -40,6 +48,13 @@ const TAIL = {
 
 /** What is worth seeing and hearing again in a replay. */
 const AGAIN: ReadonlySet<MatchEvent['what']> = new Set<MatchEvent['what']>(['touch', 'kick', 'land', 'board', 'post', 'net', 'splash', 'steal', 'slide', 'block', 'fall', 'lift', 'charged', 'burn', 'freeze', 'super']);
+
+export interface MatchData {
+  /** The cup it is a match of. Without one it is whatever cup is being played. */
+  cup?: Cup;
+  /** No rivals and no clock: a pitch to try things on. */
+  practice?: boolean;
+}
 
 /** One match: the game's rules (`src/game/match.ts`) played by whoever holds the buttons, and the picture of it. */
 export class MatchScene extends Phaser.Scene {
@@ -74,14 +89,52 @@ export class MatchScene extends Phaser.Scene {
   private small!: Phaser.GameObjects.BitmapText;
   private bigFor = 0;
   private result?: Layer;
-  private choices: Phaser.GameObjects.BitmapText[] = [];
-  private chosen = 0;
   private overAt = 0;
+  private cup?: Cup;
+  /** The cup as this match has left it. */
+  private after?: Cup;
+  private practice = false;
+  private clubs: readonly [ClubId, ClubId] = ['vultures', 'porks'];
+  private people: readonly [PersonId, PersonId, PersonId, PersonId] = ['adorninho', 'tranca', 'menina', 'jamanta'];
+  private round = 0;
+  private toast!: StickerToast;
+  private earned = 0;
+  private order: Order = STILL;
+  private spots!: Phaser.GameObjects.Graphics;
+  private hints: Partial<Record<'shoot' | 'save', Layer>> = {};
+  private curtain!: Phaser.GameObjects.Rectangle;
+  /** This kick-off opens a period, with the sides changed. */
+  private changed = false;
   private cam = 240;
   private rest = 0;
 
   constructor() {
     super('Match');
+  }
+
+  init(data: MatchData): void {
+    this.practice = data.practice === true;
+    const cup = this.practice ? undefined : (data.cup ?? storage.cup());
+    this.cup = cup;
+    this.after = undefined;
+    if (cup) {
+      const rival = rivalOf(cup);
+      this.round = roundOf(cup);
+      this.clubs = [cup.club, rival];
+      this.people = ['adorninho', cup.mate, ...cup.pairs[rival]!];
+      return;
+    }
+    const last = storage.lastPick();
+    const mate = PEOPLE.includes(last.mate as PersonId) ? (last.mate as PersonId) : 'tranca';
+    const [c, d] = (['jamanta', 'menina', 'tranca'] as const).filter((p) => p !== mate);
+    this.round = 0;
+    this.clubs = [CLUBS.includes(last.club as ClubId) ? (last.club as ClubId) : 'vultures', last.club === 'whales' ? 'foxes' : 'whales'];
+    this.people = ['adorninho', mate, c!, d!];
+  }
+
+  preload(): void {
+    loadPeople(this, this.people);
+    loadStand(this, this.round);
   }
 
   create(): void {
@@ -91,11 +144,17 @@ export class MatchScene extends Phaser.Scene {
     this.board = asked && BOARDS.includes(asked) ? asked : boardFor(n);
     fitCamera(this).setBackgroundColor('#120e16');
     const seconds = DEBUG ? Number(params.get('seconds')) || undefined : undefined;
-    this.match = new Match({ people: [ADORNINHO, TRANCA, BIA, JAMANTA], seed: (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0, seconds, auto: DEBUG && params.has('auto') });
+    this.match = new Match({ people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed: (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0, seconds, auto: DEBUG && params.has('auto') });
     this.controls = new Controls(thumb, intents, keys, () => navigator.getGamepads?.() ?? []);
-    this.arena = new Arena(this, this.board);
-    const sheets = this.cache.json.get('people') as Sheets;
-    this.figures = this.match.men.map((m) => new Figure(this, sheets, m.who.id));
+    dressStand(this, this.round, ...this.clubs);
+    this.arena = new Arena(this, this.board, CUP.light[this.round]);
+    const sheets = sheetsOf(this);
+    const kits = kitsFor(...this.clubs);
+    // In a practice the rivals are not there, and so are not drawn.
+    this.figures = this.people.slice(0, this.practice ? 2 : 4).map((id, i) => {
+      dress(this, id, kits[i < 2 ? 0 : 1], `p${i}`);
+      return new Figure(this, sheets, `p${i}`);
+    });
     this.apito = new Figure(this, sheets, 'apito');
     this.ref = { x: PITCH.length / 2 - 40, face: 1, speed: 0, clock: 0, blow: 0 };
     this.ballShadow = this.add.image(0, 0, 'shadow-11').setAlpha(0.45).setDepth(DEPTH.shadows);
@@ -113,19 +172,25 @@ export class MatchScene extends Phaser.Scene {
     this.cam = this.aim();
     this.rest = 0;
     this.result = undefined;
-    this.chosen = 0;
+    this.earned = 0;
+    this.order = STILL;
+    this.toast = new StickerToast(this);
+    this.hints = {};
 
     this.ui = new Layer(this);
     this.ui.panel(3, 3, 108, 17, 0.84);
-    this.ui.add(this.add.image(5, 4, `crest-${VULTURES.id}`).setOrigin(0, 0));
-    this.ui.add(this.add.image(94, 4, `crest-${PORKS.id}`).setOrigin(0, 0));
-    this.ui.text(23, 9, VULTURES.code, INK.white, 'tiny', 0);
-    this.ui.text(77, 9, PORKS.code, INK.white, 'tiny', 0);
+    this.ui.add(crest(this, this.clubs[0], 15, 5, 4));
+    this.ui.add(crest(this, this.clubs[1], 15, 94, 4));
+    this.ui.text(23, 9, codeOf(this.clubs[0]), INK.white, 'tiny', 0);
+    this.ui.text(77, 9, codeOf(this.clubs[1]), INK.white, 'tiny', 0);
     this.bar = this.ui.add(this.add.graphics());
     this.goals = this.ui.text(57, 8, '0-0', INK.yellow);
     this.big = this.ui.text(VIEW / 2, 30, '', INK.yellow).setScale(2);
     this.small = this.ui.text(VIEW / 2, 50, '', INK.white);
-    this.say(STR.match.kickoff, MATCH.kickoff);
+    this.spots = this.ui.add(this.add.graphics());
+    this.curtain = this.ui.add(this.add.rectangle(0, 0, VIEW, VIEW, INK.dark, 0).setOrigin(0, 0), 1980);
+    if (this.practice) this.ui.text(VIEW - 5, 7, STR.during.practice, INK.yellow, 'tiny', 1);
+    this.say(this.cup ? STR.cup.rounds[this.round]! : STR.during.practice, MATCH.kickoff + 0.6, this.cup ? fill(STR.during.period, { n: 1 }) : '');
     freshMenu();
     this.controls.reset();
   }
@@ -141,23 +206,28 @@ export class MatchScene extends Phaser.Scene {
     }
     // While a goal is seen again, time goes as fast as the replay does.
     this.draw(dt, this.replay ? dt * Math.min(1.5, Math.abs(this.replay.rate)) : dt);
-    if (this.match.phase === 'over') this.choose();
+    this.toast.update(dt);
+    if (this.match.phase === 'over') this.full();
   }
 
   private tick(dt: number): void {
     const m = this.match;
     const order = this.controls.step(dt, { attacking: m.attacking });
+    this.order = order;
     const was = m.phase;
     m.step(dt, order);
     if (m.phase === 'kickoff' && was !== 'kickoff') {
+      this.changed = was === 'break';
       this.controls.reset();
       this.tape.clear();
       this.seenAgain = false;
     }
     const events = m.take();
     this.shown = this.tape.record(m, this.ref, events);
-    if (m.phase === 'kickoff' && was !== 'kickoff') this.cam = this.aim();
+    if ((m.phase === 'kickoff' && was !== 'kickoff') || events.some((e) => e.what === 'penalty')) this.cam = this.aim();
+    if (m.phase === 'kickoff' && was === 'break') this.say(m.golden ? STR.match.golden : fill(STR.during.period, { n: m.period }), MATCH.kickoff);
     for (const e of events) this.hear(e);
+    if (events.length) this.stick();
     if (m.phase === 'goal' && m.last?.side === 0 && !this.seenAgain && m.since > REPLAY.wait) this.rewind();
   }
 
@@ -331,8 +401,35 @@ export class MatchScene extends Phaser.Scene {
         this.things.fired(e);
         if (!this.replay) this.banner.full();
         break;
-      case 'golden':
-        this.say(STR.match.golden, 2.4);
+      case 'period':
+        this.say(fill(STR.during.ended, { n: e.hard }), MATCH.interval, STR.during.ends);
+        break;
+      case 'shootout':
+        this.say(STR.during.penalties, 1.6, STR.during.each);
+        break;
+      case 'penalty': {
+        this.controls.reset();
+        const mine = e.by === this.match.hero;
+        const what = mine ? STR.during.shoot : STR.during.save;
+        const out = this.match.shootOut;
+        // The first one is where the shoot-out is announced.
+        if (!out) this.say(STR.during.penalty, 1.5, what);
+        else if (out.kicks[0].length + out.kicks[1].length === 0) this.say(STR.during.penalties, 1.8, `${STR.during.each}. ${what}`);
+        else this.say(what, 1.3);
+        break;
+      }
+      case 'scored':
+        // One in the run of play is a goal like any other, and is told as one.
+        if (!this.match.shootOut) break;
+        sound('net');
+        sound(e.hard === 0 ? 'roar' : 'groan');
+        this.say(e.hard === 0 ? STR.match.goal : STR.match.against, PENALTY.after);
+        break;
+      case 'saved':
+      case 'missed':
+        sound(e.what === 'saved' ? 'save' : 'ooh');
+        this.sand.puff(e.x, e.y, 10);
+        this.say(e.what === 'saved' ? STR.during.saved : STR.during.missed, PENALTY.after);
         break;
       case 'goal':
         this.goal();
@@ -341,9 +438,27 @@ export class MatchScene extends Phaser.Scene {
         this.finish();
         break;
     }
-    const { points, score, left } = this.match;
-    hud.set({ score: points, goals: score, time: left });
+    const { score } = this.match;
+    this.tell();
     this.goals.setText(`${score[0]}-${score[1]}`);
+  }
+
+  /** What the frame says: the points of the whole cup, and this match. */
+  private tell(): void {
+    const { points: now, score, left, period } = this.match;
+    hud.set({ score: (this.cup?.points ?? 0) + now, period: Math.min(period, MATCH.periods), goals: score, time: Number.isFinite(left) ? left : 0 });
+  }
+
+  /** Whatever has just been done for the first time goes into the album, there and then. */
+  private stick(): void {
+    if (!this.cup) return;
+    const ids = [...earnedIn(this.match), ...(this.after ? earnedBy(this.after) : [])];
+    if (ids.length === this.earned) return;
+    this.earned = ids.length;
+    const { album, fresh } = addStickers(storage.album(), ids, isoDay());
+    if (!fresh.length) return;
+    storage.saveAlbum(album);
+    this.toast.push(fresh);
   }
 
   private goal(): void {
@@ -374,6 +489,8 @@ export class MatchScene extends Phaser.Scene {
   /** Where the view wants to be: on Adorninho and what is in front of him, leaning toward the ball. */
   private aim(): number {
     const { ball, men } = this.shown;
+    const { spot } = this.match;
+    if (spot && !this.replay) return clamp(this.match.goalFor(spot.shooter) - spot.shooter.way * 72 - VIEW / 2, -70, PITCH.length + 70 - VIEW);
     // A goal seen again is about the ball.
     if (this.replay) return clamp(ball.x - VIEW / 2, -70, PITCH.length + 70 - VIEW);
     const hero = men[0]!;
@@ -393,7 +510,7 @@ export class MatchScene extends Phaser.Scene {
     const cam = this.cam;
     const joy = m.phase === 'goal' && m.last?.side === 0;
     this.arena.update(cam, t, joy && live);
-    men.forEach((man, i) => this.figures[i]!.man(man, cam));
+    this.figures.forEach((f, i) => f.man(men[i]!, cam));
     const moving = Math.abs(ref.speed) > 8;
     const move = ref.blow > 0 ? 'whistle' : moving ? 'run' : 'idle';
     this.apito.referee(move, move === 'whistle' ? 0.8 - ref.blow : ref.clock, ref.x, PITCH.back + 9, ref.face, cam);
@@ -413,7 +530,7 @@ export class MatchScene extends Phaser.Scene {
     powerBar(this.bar.clear(), 3, 21, 108, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);
-    if (m.phase === 'over') this.holder.hide();
+    if (m.phase === 'over' || m.phase === 'spot' || m.phase === 'break') this.holder.hide();
     else this.holder.update(dt, cam, this.shown);
 
     const g = this.lines.clear();
@@ -428,6 +545,7 @@ export class MatchScene extends Phaser.Scene {
       g.fillStyle(0x4a3a78, 1).fillRect(x, y, w, 3);
       g.fillStyle(charge.act === 'pass' ? 0xf0b428 : charge.power > 0.88 ? 0xff4a3a : 0x46d873, 1).fillRect(x, y, Math.round(w * charge.power), 3);
     }
+    if (live) this.pointers(g, cam);
     // The ball is out of view: an arrow at the edge says where.
     if (bx < -4 || bx > VIEW + 4) {
       const s = bx < 0 ? 1 : -1;
@@ -439,7 +557,59 @@ export class MatchScene extends Phaser.Scene {
     this.bigFor -= dt;
     this.big.setVisible(live && this.bigFor > 0).setTint(Math.floor(this.bigFor * 8) % 2 ? INK.white : INK.yellow);
     this.small.setVisible(live && this.bigFor > 0);
-    hud.set({ score: m.points, goals: m.score, time: m.left });
+    // The sides change ends behind a curtain.
+    const dark = m.phase === 'break' ? clamp((m.since - MATCH.interval + 0.45) / 0.35, 0, 1) : m.phase === 'kickoff' && this.changed ? clamp(1 - m.since / 0.35, 0, 1) : 0;
+    this.curtain.setFillStyle(INK.dark, dark);
+    this.tell();
+  }
+
+  /** What helps before the ball rolls: which way Adorninho plays now, where his penalty is going, and how the shoot-out stands. */
+  private pointers(g: Phaser.GameObjects.Graphics, cam: number): void {
+    const m = this.match;
+    const { hero, spot } = m;
+    if (m.phase === 'kickoff' && !this.practice) {
+      const w = hero.way;
+      for (let i = 0; i < 3; i++) {
+        const lit = Math.floor(m.t * 8) % 4 === i;
+        const x = VIEW / 2 + w * (i * 15 - 15);
+        g.fillStyle(INK.dark, 0.85).fillTriangle(x - 7 * w, 69, x - 7 * w, 91, x + 8 * w, 80);
+        g.fillStyle(lit ? INK.white : INK.yellow, 1).fillTriangle(x - 5 * w, 73, x - 5 * w, 87, x + 5 * w, 80);
+      }
+    }
+    const waiting = spot !== undefined && (spot.state === 'ready' || spot.state === 'run');
+    const mine = waiting && spot.shooter === hero;
+    if (mine) {
+      const y = PITCH.mid + clamp(spot.kick?.tilt ?? this.order.my, -1, 1) * 15;
+      const x = m.goalFor(hero) + hero.way * 4 - cam + lean(y);
+      const r = 5 + Math.sin(m.t * 9);
+      g.lineStyle(3, INK.dark, 0.9).strokeCircle(x, y - 12, r).lineStyle(1, INK.yellow, 1).strokeCircle(x, y - 12, r);
+      g.fillStyle(INK.yellow, 1).fillRect(Math.round(x) - 1, Math.round(y) - 13, 2, 2);
+    }
+    this.hint('shoot', mine);
+    this.hint('save', waiting && spot.keeper === hero);
+
+    const dots = this.spots.clear();
+    const out = m.shootOut;
+    if (!out) return;
+    out.kicks.forEach((kicks, side) => {
+      const n = Math.max(PENALTY.each, kicks.length, out.kicks[1 - side]!.length);
+      // The last ones are the ones worth seeing when it goes on and on.
+      const from = Math.max(0, n - 5);
+      for (let i = from; i < n; i++) {
+        const x = side === 0 ? 10 + (i - from) * 9 : 104 - (n - 1 - i) * 9;
+        dots.fillStyle(INK.dark, 0.9).fillCircle(x, 36, 4.5);
+        dots.fillStyle(kicks[i] === undefined ? 0x4a3a78 : kicks[i] ? 0x46d873 : 0xff4a3a, 1).fillCircle(x, 36, 3);
+      }
+    });
+  }
+
+  private hint(which: 'shoot' | 'save', on: boolean): void {
+    if (on && !this.hints[which]) {
+      const W = STR.during;
+      this.hints[which] = new Layer(this, 1970);
+      this.hints[which].legend(which === 'shoot' ? [{ intents: ['stick'], text: W.aim }, { intents: ['shoot'], text: W.hold }] : [{ intents: ['stick'], text: W.move }, { intents: ['pass', 'shoot'], text: W.dive }]);
+    }
+    this.hints[which]?.setVisible(on);
   }
 
   /** A hard ball leaves a streak, and a special one drags fire behind it, or ice. It is read off the tape, so it is there going backwards too. */
@@ -484,48 +654,65 @@ export class MatchScene extends Phaser.Scene {
 
   private finish(): void {
     const m = this.match;
-    const [us, them] = m.score;
     this.overAt = m.t;
-    sfx(us > them ? 'won' : us < them ? 'over' : 'ooh');
+    const out = m.shootOut;
+    sfx(m.winner === 0 ? 'won' : 'over');
     this.say(STR.match.end, 1.6);
+    if (!this.cup) return;
+    // It is written down at once: leaving now does not take a defeat back.
+    this.after = played(this.cup, { score: [...m.score], ...(out ? { pens: [out.scored(0), out.scored(1)] } : {}) }, m.points);
+    storage.saveCup(isIn(this.after) && !isChampion(this.after) ? this.after : undefined);
   }
 
-  private choose(): void {
+  /** Full time: the score, and what each thing was worth. */
+  private full(): void {
     const m = this.match;
     if (!this.result) {
-      if (m.t - this.overAt < 1.8) return;
-      const [us, them] = m.score;
+      if (m.t - this.overAt < 2) return;
+      const W = STR.tally;
       const l = new Layer(this, 2200);
       this.result = l;
-      l.panel(28, 34, 184, 150);
-      l.text(VIEW / 2, 44, us > them ? STR.over.won : us < them ? STR.over.lost : STR.over.drawn, us < them ? INK.pink : INK.yellow).setScale(1);
-      l.add(this.add.image(66, 82, `crest-big-${VULTURES.id}`));
-      l.add(this.add.image(174, 82, `crest-big-${PORKS.id}`));
-      const score = l.text(0, 0, `${us}-${them}`, INK.white).setScale(2);
-      score.setPosition(Math.round((VIEW - score.width) / 2), 75);
-      l.text(VIEW / 2, 116, `${m.points} ${STR.over.points}`, INK.yellow);
-      this.choices = [STR.over.again, STR.over.title].map((w, i) => l.text(VIEW / 2, 140 + i * 16, w));
-      l.legend([
-        { intents: ['stick'], text: STR.title.choose },
-        { intents: ['pass', 'shoot'], text: STR.title.ok },
-      ]);
+      l.panel(18, 26, 204, 116);
+      l.text(VIEW / 2, 33, W.title, INK.yellow);
+      l.add(crest(this, this.clubs[0], 44, 28, 42));
+      l.add(crest(this, this.clubs[1], 44, 168, 42));
+      const score = l.text(0, 52, `${m.score[0]}-${m.score[1]}`, INK.white).setScale(2);
+      score.x = Math.round((VIEW - score.width) / 2);
+      if (m.shootOut) l.text(VIEW / 2, 74, `${m.shootOut.scored(0)}-${m.shootOut.scored(1)} ${W.pens}`, INK.pink, 'tiny');
+      const { goal, air, clear } = MATCH.points;
+      const byTwo = m.score[0] - m.score[1] >= 2 ? clear : 0;
+      const inAir = (m.points - byTwo - m.score[0] * goal) / air;
+      const rows: Array<[string, number]> = [[`${W.goals} ${m.score[0]} X ${points(goal)}`, m.score[0] * goal]];
+      if (inAir > 0) rows.push([`${W.air} ${inAir} X ${points(air)}`, inAir * air]);
+      if (byTwo) rows.push([W.clear, byTwo]);
+      rows.push([W.all, m.points]);
+      rows.forEach(([w, v], i) => {
+        const last = i === rows.length - 1;
+        const y = 91 + i * 9 + (last ? 3 : 0);
+        if (last) l.add(this.add.rectangle(30, y - 2, 180, 1, 0x8a7ad8).setOrigin(0, 0));
+        l.text(30, y, w, last ? INK.yellow : INK.dim, 'tiny', 0);
+        l.text(210, y, points(v), last ? INK.yellow : INK.white, 'tiny', 1);
+      });
+      l.legend([{ intents: ['shoot'], text: this.after && isIn(this.after) ? W.next[roundOf(this.after) - 1]! : W.on }]);
       freshMenu();
       return;
     }
-    const { step, ok } = readMenu();
-    if (step) {
-      this.chosen = 1 - this.chosen;
-      sfx('blip');
-    }
-    this.choices.forEach((c, i) => c.setTint(i === this.chosen ? INK.yellow : INK.dim));
-    if (!ok) return;
+    const { go, back } = readPick();
+    if (!go && !back) return;
     sfx('confirm');
-    if (this.chosen === 0) this.scene.restart();
-    else this.scene.start('Title');
+    const cup = this.after;
+    if (!cup) this.scene.start('Title');
+    else if (isChampion(cup)) this.scene.start('Champion', { cup });
+    else if (isIn(cup)) this.scene.start('Bracket');
+    else this.scene.start('GameOver', { cup, rival: this.clubs[1] });
   }
 
   /** True while the clock runs, so that looking away pauses it. */
   get playing(): boolean {
     return this.match !== undefined && this.match.phase !== 'over';
+  }
+
+  get practising(): boolean {
+    return this.practice;
   }
 }

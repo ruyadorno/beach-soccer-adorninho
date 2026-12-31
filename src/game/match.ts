@@ -62,6 +62,10 @@ export interface MatchSetup {
   auto?: boolean;
   /** Adorninho and a ball, with nobody else, nothing on the sand and no clock. */
   alone?: boolean;
+  /** Adorninho and his teammate with the pitch to themselves: no rivals and no clock. */
+  practice?: boolean;
+  /** For showing how something is done: the others stand where they are put, nothing falls from the sky, and there is no clock. */
+  shown?: boolean;
 }
 
 /**
@@ -107,6 +111,8 @@ export class Match {
   private readonly seconds: number;
   private readonly auto: boolean;
   private readonly alone: boolean;
+  private readonly practice: boolean;
+  private readonly shown: boolean;
   private events: MatchEvent[] = [];
   private swinging?: { by: Man; act: Kick; kind: KickKind; in: number };
   /** The ball he has flicked up for himself, and what he means to do with it. */
@@ -129,9 +135,11 @@ export class Match {
     this.powers = new Powers(this.rng);
     this.auto = setup.auto ?? false;
     this.alone = setup.alone ?? false;
+    this.practice = setup.practice ?? false;
+    this.shown = setup.shown ?? false;
     this.level = RIVALS.rounds[clamp(setup.level ?? 1, 0, RIVALS.rounds.length - 1)]!;
     this.periods = setup.periods ?? MATCH.periods;
-    this.seconds = this.alone ? Infinity : (setup.seconds ?? MATCH.seconds);
+    this.seconds = this.alone || this.practice || this.shown ? Infinity : (setup.seconds ?? MATCH.seconds);
     this.left = this.seconds;
     this.brains = this.men.map((m) => new Brain(this, m));
     this.lineUp(0);
@@ -232,7 +240,7 @@ export class Match {
       m.order = STILL;
       m.leave = m.wait = m.frozen = 0;
     }
-    if (this.alone) for (const m of this.men.slice(1)) m.x = NOWHERE;
+    if (this.alone || this.practice) for (const m of this.men.slice(this.alone ? 1 : 2)) m.x = NOWHERE;
     Object.assign(this.ball, newBall(mid, PITCH.mid));
     this.ball.net = undefined;
     this.owner = kicker;
@@ -257,7 +265,8 @@ export class Match {
     } else if (this.phase === 'play') {
       this.left = Math.max(0, this.left - dt);
       this.orders(dt, order);
-      if (!this.alone) this.find(dt);
+      if (!this.alone && !this.shown) this.find(dt);
+      else if (this.shown && this.powers.things.length) this.find(0);
       if (this.left === 0) this.timeUp();
     } else if (this.phase === 'goal') {
       for (const m of this.men) {
@@ -268,7 +277,7 @@ export class Match {
       if (this.since >= MATCH.goal) {
         if (this.golden || (this.left === 0 && this.period >= this.periods && this.score[0] !== this.score[1])) this.finish();
         else if (this.left === 0) this.timeUp();
-        else this.lineUp(this.last!.side === 0 ? 1 : 0);
+        else this.lineUp(this.last!.side === 0 && !this.practice ? 1 : 0);
       }
     } else if (this.phase === 'foul') this.freeKick();
     else if (this.phase === 'break') {
@@ -280,7 +289,7 @@ export class Match {
     this.lift(dt);
     this.swing(dt);
     const seen = this.ball;
-    for (const m of this.alone ? [this.hero] : this.men) m.step(dt, this.owner === m, seen);
+    for (const m of this.alone ? [this.hero] : this.practice ? this.men.slice(0, 2) : this.men) m.step(dt, this.owner === m, seen);
     this.empty(dt);
     this.keepApart();
     this.moveBall(dt);
@@ -320,6 +329,11 @@ export class Match {
   }
 
   // ------------------------------------------------------------------ penalties
+
+  /** A penalty out of nothing, for whoever wants to see one. */
+  penalty(side: 0 | 1): void {
+    this.setSpot(side, this.men[side * 2]!);
+  }
 
   private startShootOut(): void {
     this.shootOut = new ShootOut(this.rng() < 0.5 ? 0 : 1);
@@ -419,8 +433,8 @@ export class Match {
 
   private orders(dt: number, order: Order): void {
     this.men.forEach((m, i) => {
-      if (this.alone && i > 0) return;
-      m.order = i === 0 && !this.auto ? order : this.brains[i]!.think(dt);
+      if ((this.alone && i > 0) || (this.practice && i > 1)) return;
+      m.order = i === 0 && !this.auto ? order : this.shown ? { ...STILL, shield: this.owner?.side !== m.side } : this.brains[i]!.think(dt);
       const act = m.order.act;
       // It is still his, but it has rolled off a little: he steps after it.
       if (this.owner === m && m.order.mx === 0 && m.order.my === 0 && !m.held && !this.atFeet(m)) {

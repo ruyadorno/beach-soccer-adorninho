@@ -55,7 +55,7 @@ export function earnedIn(m: Match): StickerId[] {
     slide: t.slides >= STICKER.slides,
     volley: mine.some((g) => g.kind === 'volley' || g.kind === 'head'),
     bike: mine.some((g) => g.kind === 'bike'),
-    hat: mine.length >= 3,
+    hat: mine.some((g) => mine.filter((o) => o.period === g.period).length >= 3),
     clean: won && m.score[1] === 0,
     late: mine.some((g) => g.late),
     hands: t.penaltiesSaved > 0,

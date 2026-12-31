@@ -36,9 +36,10 @@ export function dye(pixels: Uint8ClampedArray, palette: Uint32Array): void {
   const px = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2);
   for (let i = 0; i < px.length; i++) {
     const p = px[i]!;
-    // Blue and alpha full, green under 48.
-    if (p >>> 16 !== 0xffff || ((p >>> 8) & 255) >= 48) continue;
-    const c = palette[(p & 255) * 48 + ((p >>> 8) & 255)];
+    const green = (p >>> 8) & 255;
+    // Blue and alpha full, and the light in the last six bits of green. The first two are for more places than red can count.
+    if (p >>> 16 !== 0xffff || green >= 192 || (green & 63) >= 48) continue;
+    const c = palette[((green >> 6) * 256 + (p & 255)) * 48 + (green & 63)];
     if (c) px[i] = c;
   }
 }

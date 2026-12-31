@@ -2,22 +2,40 @@ import Phaser from 'phaser';
 import { DEBUG, app } from './app';
 import { audio } from './audio/engine';
 import { HOME_URL } from './config';
+import { parseDare } from './game/share';
 import { bindInputs } from './input/bind';
 import { intents } from './input/intents';
 import { keys } from './input/keys';
 import { thumb } from './input/thumb';
 import { BootScene } from './scenes/BootScene';
+import { AlbumScene } from './scenes/AlbumScene';
+import { BracketScene } from './scenes/BracketScene';
+import { ChampionScene } from './scenes/ChampionScene';
+import { ClubScene } from './scenes/ClubScene';
+import { GameOverScene } from './scenes/GameOverScene';
+import { InitialsScene } from './scenes/InitialsScene';
 import { MatchScene } from './scenes/MatchScene';
+import { MateScene } from './scenes/MateScene';
+import { ScoresScene } from './scenes/ScoresScene';
+import { StoryScene } from './scenes/StoryScene';
+import { TipsScene } from './scenes/TipsScene';
 import { TitleScene } from './scenes/TitleScene';
 import { storage } from './storage';
 import { STR } from './strings';
 import { setupFrame } from './ui/frame';
+import { setupInstall } from './ui/install';
 import { setupOverlay } from './ui/overlay';
+import { setupShareSheet } from './ui/share';
 import { viewSizeInDevicePixels, watchViewSize } from './view';
 
 const frame = setupFrame();
 bindInputs(thumb, intents, keys, frame);
+setupInstall();
 setupOverlay(frame.view);
+setupShareSheet(frame.view, intents, thumb);
+// A friend's link carries a score to beat.
+const dare = parseDare(location.search);
+if (dare) storage.saveDare(dare);
 app.soundOn = storage.sound();
 app.musicOn = storage.music();
 
@@ -38,7 +56,7 @@ const game = new Phaser.Game({
     height: size,
     zoom: 1 / (window.devicePixelRatio || 1),
   },
-  scene: [BootScene, TitleScene, MatchScene],
+  scene: [BootScene, TitleScene, StoryScene, ClubScene, MateScene, BracketScene, MatchScene, GameOverScene, ChampionScene, InitialsScene, ScoresScene, AlbumScene, TipsScene],
 });
 
 watchViewSize(game, frame.view);
@@ -52,7 +70,8 @@ frame.sound.addEventListener('click', () => app.setSound(!app.soundOn));
 for (const b of [frame.pause, frame.options, frame.sound]) b.addEventListener('click', () => b.blur());
 
 const matchUp = (): MatchScene | undefined => (game.scene.isActive('Match') || game.scene.isPaused('Match') ? (game.scene.getScene('Match') as MatchScene) : undefined);
-app.inMatch = () => matchUp() !== undefined;
+// A match that is over stays over: it cannot be started again from the menu.
+app.inMatch = () => matchUp()?.playing ?? false;
 
 const sync = (): void => {
   frame.setPauseIcon(app.paused);
@@ -101,8 +120,10 @@ window.addEventListener('pageshow', () => audio.returned());
 window.addEventListener('blur', lookAway);
 
 app.onCommand((c) => {
+  const practice = matchUp()?.practising ?? false;
   for (const s of game.scene.getScenes(true)) game.scene.stop(s.scene.key);
-  game.scene.start(c === 'restart' ? 'Match' : 'Title');
+  if (c === 'restart') game.scene.start('Match', { practice });
+  else game.scene.start('Title');
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') app.setPaused(!app.paused);

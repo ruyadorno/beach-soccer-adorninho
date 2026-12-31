@@ -60,3 +60,79 @@ export const BATUCADA: Song = {
     ...[0, 1, 2, 3].flatMap((bar) => [0, 3, 6, 10, 12].map((s, i): NoteEvent => ({ step: bar * 16 + s, voice: 'agogo', freq: noteToFreq((i + bar) % 2 ? 'E5' : 'A5'), len: 1, vel: 0.35 }))),
   ],
 };
+
+/** Under the opening story: a slow ijexá by the sea, with the agogô it is known by. */
+export const STORY: Song = {
+  name: 'story',
+  bpm: 84,
+  steps: BARS * 16,
+  events: [
+    ...parseMelody(
+      `
+  E5 - - G5 - - E5 - D5 - C5 - D5 - - - | . . . . A4 - C5 - D5 - - C5 - - A4 - |
+  G4 - - C5 - - E5 - G5 - E5 - D5 - - - | . . . . C5 - D5 - E5 - - D5 - - - - |
+  E5 - - G5 - - A5 - G5 - E5 - G5 - - - | . . . . A5 - G5 - E5 - - D5 - - C5 - |
+  D5 - - E5 - - F5 - E5 - D5 - A4 - - - | B4 - - D5 - - C5 - - - - - - - . .`,
+      'lead',
+    ).events,
+    ...parseMelody(
+      `
+  C3 - - - . . G2 - C3 - - - . . . . | F2 - - - . . C3 - F2 - - - . . . . |
+  C3 - - - . . G2 - C3 - - - . . . . | G2 - - - . . D3 - G2 - - - . . . . |
+  C3 - - - . . G2 - C3 - - - . . . . | F2 - - - . . C3 - A2 - - - . . . . |
+  D3 - - - . . A2 - D3 - - - . . . . | G2 - - - . . G2 - C3 - - - . . . .`,
+      'bass',
+    ).events,
+    ...chords([['E4', 'G4', 'C5'], ['F4', 'A4', 'C5'], ['E4', 'G4', 'C5'], ['D4', 'G4', 'B4'], ['E4', 'G4', 'C5'], ['F4', 'A4', 'C5'], ['F4', 'A4', 'D5'], ['F4', 'G4', 'B4']], '..x...x...x..x..'),
+    ...beat('agogo', BARS, 'x...x..x ..x.x...', 'A5'),
+    ...beat('ganza', BARS, 'x.x.x.x.x.x.x.x.'),
+    ...beat('tom', BARS, '......x.....X...', 'A1'),
+  ],
+};
+
+/** The cup is won: a frevo march, all brass and running drums. */
+export const CHAMPION: Song = {
+  name: 'champion',
+  bpm: 138,
+  steps: BARS * 16,
+  events: [
+    ...parseMelody(
+      `
+  G5 - G5 G5 C6 - - - B5 - A5 - G5 - E5 - | A5 - A5 A5 D6 - - - C6 - B5 - A5 - - - |
+  G5 - B5 - D6 - B5 - G5 - A5 B5 A5 - F5 - | E5 - G5 - C6 - G5 - E5 - G5 - - - . . |
+  C6 - C6 C6 E6 - - - D6 - C6 - A5 - F5 - | A5 - C6 - B5 - A5 - G5 - E5 - C5 - - - |
+  D5 - F5 - A5 - C6 - B5 - G5 - A5 - B5 - | C6 - G5 - E5 - G5 - C6 - - - . . . .`,
+      'lead',
+    ).events,
+    ...parseMelody(
+      `
+  C3 - . . G2 - . . C3 - . . G2 - . . | D3 - . . A2 - . . D3 - . . A2 - . . |
+  G2 - . . D3 - . . G2 - . . B2 - . . | C3 - . . G2 - . . C3 - . . E3 - . . |
+  F2 - . . C3 - . . F2 - . . A2 - . . | C3 - . . G2 - . . E2 - . . G2 - . . |
+  D3 - . . A2 - . . G2 - . . B2 - . . | C3 - . . G2 - . . C3 - . . G2 - . .`,
+      'bass',
+    ).events,
+    ...chords([['E4', 'G4', 'C5'], ['F4', 'A4', 'D5'], ['F4', 'G4', 'B4'], ['E4', 'G4', 'C5'], ['F4', 'A4', 'C5'], ['E4', 'G4', 'C5'], ['F4', 'G4', 'B4'], ['E4', 'G4', 'C5']], '..x...x...x...x.'),
+    ...beat('kick', BARS, 'X...x...X...x...'),
+    ...beat('snare', BARS, 'x.xxX.xxx.xxX.xx'),
+    ...beat('ganza', BARS, 'x.x.x.x.x.x.x.x.'),
+  ],
+};
+
+/** After a defeat: the tune of the title, slower and lower, with only the sea and a surdo under it. */
+export const DEFEAT: Song = {
+  name: 'defeat',
+  bpm: 66,
+  steps: 4 * 16,
+  events: [
+    ...parseMelody(
+      `
+  . . E4 - G4 - A4 G4 - E4 - D4 - E4 - - | . . D4 - F4 - A4 - G4 - - F4 D4 - - - |
+  . . C4 - E4 - G4 - F4 - - E4 D4 - - - | . . B3 - D4 - F4 - E4 - - - C4 - - -`,
+      'lead',
+    ).events,
+    ...parseMelody('A2 - - - - - - - E2 - - - - - . . | D3 - - - - - - - A2 - - - - - . . | F2 - - - - - - - C3 - - - - - . . | G2 - - - - - - - C3 - - - - - . .', 'bass').events,
+    ...chords([['C4', 'E4', 'A4'], ['D4', 'F4', 'A4'], ['C4', 'F4', 'A4'], ['D4', 'F4', 'G4']], 'x.......x.......'),
+    ...beat('tom', 4, 'X...........x...', 'A1'),
+  ],
+};

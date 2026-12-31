@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ClubId, Kit } from '../game/clubs';
-import { standOf } from '../game/clubs';
+import { CLUBS, standOf } from '../game/clubs';
 import { dye, dyeStand, paletteOf } from '../game/dye';
 import type { PersonId } from '../game/squads';
 import type { Sheets } from './people';
@@ -51,6 +51,9 @@ export function dressStand(scene: Phaser.Scene, seats: number, us: ClubId, them:
   const { w, h } = SCENERY.crowd;
   for (const k of ['crowd', 'crowd-goal']) repaint(scene, `raw-${k}-${seats}`, k, w, h, (px) => dyeStand(px, standOf(us), standOf(them)));
 }
+
+/** The club's crest, at one of the three sizes it is drawn in. */
+export const crest = (scene: Phaser.Scene, club: ClubId, size: 15 | 30 | 44, x: number, y: number): Phaser.GameObjects.Image => scene.add.image(x, y, `crests-${size}`, CLUBS.indexOf(club)).setOrigin(0, 0);
 
 /** The frame of somebody on the small sheet. */
 export function extra(scene: Phaser.Scene, id: PersonId, move: 'idle' | 'celebrate' | 'sad', seconds: number): number {

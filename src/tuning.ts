@@ -229,9 +229,9 @@ export const RIVALS = {
    */
   rounds: [
     { effort: 0.84, think: 0.29, tries: [2, 3.6], stray: 2.1 },
-    { effort: 0.88, think: 0.26, tries: [1.8, 3.2], stray: 1.9 },
+    { effort: 0.87, think: 0.27, tries: [1.8, 3.3], stray: 1.95 },
+    { effort: 0.895, think: 0.25, tries: [1.7, 3.1], stray: 1.8 },
     { effort: 0.92, think: 0.23, tries: [1.5, 2.8], stray: 1.7 },
-    { effort: 0.96, think: 0.2, tries: [1.3, 2.5], stray: 1.5 },
   ],
 } as const;
 
@@ -342,8 +342,10 @@ export const STICKER = {
   wave: 1.6,
   /** The last seconds of a match. */
   late: 10,
-  steals: 5,
-  slides: 3,
+  /** A ball the sea gave back has to be in the net this soon. */
+  gift: 8,
+  steals: 15,
+  slides: 5,
 } as const;
 
 /** The cup. */

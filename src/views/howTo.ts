@@ -4,7 +4,7 @@ import { BAD, POWERS } from '../game/powers';
 import { STR } from '../strings';
 import { type Hint, INK, Layer, powerBar } from './ui';
 
-/** The pages behind CONTROLS: what the console and the keys do, then what turns up on the sand. */
+/** The last pages of the tips: what the console and the keys do, then what turns up on the sand. */
 export const PAGES = 2;
 
 export function howTo(scene: Phaser.Scene, page: number): Layer {
@@ -13,7 +13,6 @@ export function howTo(scene: Phaser.Scene, page: number): Layer {
   l.panel(8, 8, VIEW - 16, 208, 0.95);
   if (page === 0) controls(l);
   else things(l);
-  l.legend([{ intents: ['pass', 'shoot'], text: STR.how.go }], VIEW - 13);
   return l;
 }
 

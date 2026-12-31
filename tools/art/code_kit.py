@@ -69,15 +69,16 @@ def dye(im, club, away=False):
 
 
 def pack(im, rows):
-    """For the game's sheets. `rows` lists the regions met so far, and grows."""
+    """For the game's sheets. `rows` lists the regions met so far, and grows. Every 256 of them take the next 64 greens."""
     a = np.array(im.convert('RGBA'))
     on = a[..., 3] == 254
-    assert not ((a[..., 2] == 255) & (a[..., 1] < 48) & (a[..., 3] == 255)).any(), 'a colour that would be taken for a kit'
+    assert not ((a[..., 2] == 255) & (a[..., 1] < 192) & (a[..., 3] == 255)).any(), 'a colour that would be taken for a kit'
     reg = (a[..., 0].astype(int) << 8) + a[..., 1]
     for r in np.unique(reg[on]):
         if int(r) not in rows:
             rows.append(int(r))
         here = on & (reg == r)
-        a[here, 0], a[here, 1] = rows.index(int(r)), a[here, 2]
+        page, row = divmod(rows.index(int(r)), 256)
+        a[here, 0], a[here, 1] = row, a[here, 2] + 64 * page
     a[on, 2], a[on, 3] = 255, 255
     return Image.fromarray(a, 'RGBA')

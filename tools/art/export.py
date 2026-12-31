@@ -93,7 +93,7 @@ def export_people(only=None):
         m['at'] += total
     n = len(figure.PATTERNS)
     regions = ['s' if r == code_kit.SHORTS else ''.join(str(code_kit.letter(r, p, n)) for p in range(n)) for r in rows]
-    assert len(regions) < 256
+    assert len(regions) <= 3 * 256
     with open(os.path.join(OUT, 'people', 'people.json'), 'w') as f:
         json.dump(dict(w=cast.W, h=cast.H, feet=cast.FEET, cols=COLS, player=where, stage=stage, referee=ref, own=own,
                        everybody=dict(order=EVERYBODY, cols=len(EXTRAS), idle=0, celebrate=4, sad=10), regions=regions), f, separators=(',', ':'))

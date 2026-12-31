@@ -3,20 +3,24 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { POWERS } from '../src/game/powers';
 import { MOVES, REF_MOVES, TURNED } from '../src/game/moves';
-import { BOARDS, ADORNINHO, BIA, JAMANTA, TRANCA } from '../src/game/squads';
+import { BOARDS, PEOPLE } from '../src/game/squads';
+import { CLUBS, standOf } from '../src/game/clubs';
+import { STICKERS, STICKER_COLUMNS, STICKER_SIDE } from '../src/game/stickers';
+import { LANGS } from '../src/game/lang';
+import wardrobe from '../src/game/wardrobe.json';
 import { SCENERY } from '../src/views/scenery';
 import { PITCH } from '../src/tuning';
 
 const root = new URL('../public/assets/', import.meta.url);
-const sheets = JSON.parse(readFileSync(new URL('sprites/people.json', root), 'utf8'));
+const sheets = JSON.parse(readFileSync(new URL('people/people.json', root), 'utf8'));
 /** Width and height out of a PNG's header. */
 const size = (file: string): [number, number] => {
   const b = readFileSync(new URL(file, root));
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
 
-/** Every colour in a PNG of 8-bit RGBA, as the exporter saves the small ones. */
-const coloursOf = (file: string): Set<string> => {
+/** Every colour in a part of a PNG of 8-bit RGBA, between two columns. */
+const coloursOf = (file: string, from: number, to: number): Set<string> => {
   const b = readFileSync(new URL(file, root));
   expect([b[24], b[25], b[28]]).toEqual([8, 6, 0]);
   const parts: Buffer[] = [];
@@ -37,15 +41,21 @@ const coloursOf = (file: string): Set<string> => {
       px[y * row + x] = raw[y * (row + 1) + 1 + x]! + guess;
     }
   }
-  for (let i = 0; i < px.length; i += 4) if (px[i + 3]) out.add(px.toString('hex', i, i + 4));
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] && (i / 4) % w >= from && (i / 4) % w < to) out.add(px.toString('hex', i, i + 4));
   return out;
 };
 
 describe('the crests', () => {
-  it('are in the colours of the shirt and in no other', () => {
-    for (const [id, shirt] of [['vultures', ['d8202cff', '16161fff']], ['porks', ['138a45ff', 'ffffffff']]] as const) {
-      for (const k of ['crest', 'crest-big']) expect([...coloursOf(`sprites/${k}-${id}.png`)].toSorted()).toEqual([...shirt].toSorted());
-    }
+  it('are flat, in the two or three colours of the shirt', () => {
+    CLUBS.forEach((c, i) => {
+      for (const n of [15, 30, 44]) {
+        const seen = coloursOf(`sprites/crests-${n}.png`, i * n, i * n + n);
+        expect(seen.size, c).toBeLessThanOrEqual(3);
+        // The black of a shirt is a shade darker on the crest than it is in the stand.
+        const main = standOf(c).map((h) => `${(h === '#2a2a3a' ? '#16161f' : h).slice(1)}ff`);
+        for (const m of main) expect(seen.has(m), `${c} ${m}`).toBe(true);
+      }
+    });
   });
 });
 
@@ -60,11 +70,32 @@ describe('the pictures the game loads', () => {
   });
   it('has a sheet for each person that holds every frame', () => {
     const last = Math.max(...Object.values(sheets.player as Record<string, { at: number; n: number }>).map((m) => m.at + m.n));
-    for (const p of [ADORNINHO, TRANCA, BIA, JAMANTA]) {
-      const [w, h] = size(`sprites/${p.id}.png`);
+    for (const p of ['adorninho', ...PEOPLE]) {
+      const [w, h] = size(`people/${p}.png`);
       expect(w).toBe(sheets.cols * sheets.w);
       expect((h / sheets.h) * sheets.cols).toBeGreaterThanOrEqual(last);
     }
+  });
+  it('has everybody on the small sheet, and Adorninho in his own shirt', () => {
+    const e = sheets.everybody;
+    expect(e.order.toSorted()).toEqual(['adorninho', ...PEOPLE].toSorted());
+    expect(size('people/everybody.png')).toEqual([e.cols * sheets.w, e.order.length * sheets.h]);
+    for (const k of ['idle', 'idle@db', 'carry', 'hold', 'flick', 'head', 'chest', 'bike', 'celebrate', 'show', 'write']) expect(sheets.own[k], k).toBeDefined();
+    expect(sheets.stage.cup.n).toBe(4);
+  });
+  it('knows which colour of a kit every pattern has in every place', () => {
+    for (const r of sheets.regions as string[]) expect(r === 's' || (r.length === wardrobe.patterns.length && /^[012]+$/.test(r)), r).toBe(true);
+  });
+  it('has a picture for every sticker, every postcard and every language', () => {
+    expect(size('sprites/stickers.png')).toEqual([STICKER_SIDE * STICKER_COLUMNS, STICKER_SIDE * Math.ceil(STICKERS.length / STICKER_COLUMNS)]);
+    for (let i = 0; i <= 4; i++) expect(size(`share/photo-${i}.png`)).toEqual([240, 176]);
+    for (const l of LANGS) expect(size(`share/key-art-${l}.png`)).toEqual([1200, 630]);
+  });
+  it('has an icon for the tab, the home screen and the installed app', () => {
+    const m = JSON.parse(readFileSync(new URL('../manifest.webmanifest', root), 'utf8'));
+    for (const i of m.icons) expect(size(`../${i.src}`).join('x')).toBe(i.sizes);
+    expect(m.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
+    expect(size('../apple-touch-icon.png')).toEqual([180, 180]);
   });
   it('has a row for everything that turns up on the sand, and both special balls', () => {
     expect(size('sprites/things.png')).toEqual([26 * 4, 26 * POWERS.length]);
@@ -74,7 +105,7 @@ describe('the pictures the game loads', () => {
   it('has the stand, the boards and the sand in the sizes the arena expects', () => {
     const { crowd, boards, goal, off } = SCENERY;
     expect(crowd.w).toBe(PITCH.length + off * 2);
-    for (const k of ['crowd', 'crowd-goal']) expect(size(`scenery/${k}.png`)).toEqual([crowd.w, crowd.h * crowd.frames]);
+    for (const k of ['crowd', 'crowd-goal']) for (const n of [0, 1, 2, 3]) expect(size(`scenery/${k}-${n}.png`)).toEqual([crowd.w, crowd.h * crowd.frames]);
     expect(size('scenery/boards.png')).toEqual([boards.w, boards.h * BOARDS.reduce((n, b) => n + boards.rows[b], 0)]);
     expect(size('scenery/goal-left-back.png')).toEqual([goal.w * 10, goal.h]);
     for (const side of ['left', 'right']) for (const part of ['top', 'front']) expect(size(`scenery/goal-${side}-${part}.png`)).toEqual([goal.w, goal.h]);
