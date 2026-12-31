@@ -57,6 +57,8 @@ export class Sandstorm {
     const v = Math.hypot(ball.vx, ball.vy);
     if (!dribbled && ball.z <= 0 && !ball.net && v > SAND.still) spray(ball.x, ball.y, ball.vx, SAND.roll * Math.min(1, v / 120));
     for (const m of men) {
+      // A sprint throws a little sand up behind the heels, away from the ball.
+      if ((m.move === 'sprint' || m.move === 'dash') && m.z <= 0) spray(m.x - Math.sign(m.vx) * 9, m.y, -m.vx * 0.5, SAND.sprint);
       const down = m.move === 'tackle' || m.move === 'fall' || m.move === 'save';
       if (!down || m.z > 0 || m.speed < SAND.still) continue;
       const foot = m.x + Math.sign(m.vx) * 12;

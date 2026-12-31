@@ -472,8 +472,12 @@ export class Match {
     this.trying.set(m, { act, at: 0, done: false, dx, dy });
     if (act === 'poke') {
       m.play('poke');
+      const was = m.speed;
       m.vx += dx * STEAL.poke.lunge;
       m.vy += dy * STEAL.poke.lunge * 0.7;
+      // From a stand it is a lunge. On the run it gives him no more speed than he has.
+      const over = m.speed / Math.max(was, STEAL.poke.lunge);
+      if (over > 1) [m.vx, m.vy] = [m.vx / over, m.vy / over];
       m.wait = STEAL.poke.wait;
     } else {
       m.play('tackle', 0.24);

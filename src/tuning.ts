@@ -43,9 +43,9 @@ export const BALL = {
 export const SEA = { period: 3.6, rest: 226, reach: 17, /** What the wave gives the ball on its way out. */ push: -78 } as const;
 
 export const PACE = {
-  jog: 62,
-  sprint: 88,
-  lane: 52,
+  jog: 67,
+  sprint: 95,
+  lane: 56,
   /** Each point of PACE over or under 4 changes a man's speed by this share. */
   perPoint: 0.045,
   /** How fast he reaches the speed he wants, per second. Sand is slow. */
@@ -144,7 +144,8 @@ export const PASS = {
 
 export const STEAL = {
   poke: { /** From the end of a short lunge. */ reach: 23, lunge: 55, at: 0.09, wait: 0.35 },
-  slide: { reach: 15, speed: 150, from: 0.06, until: 0.34, wait: 0.5 },
+  /** Shorter than a run-up and slow to get up from: one slide after another must never be faster than running. */
+  slide: { reach: 15, speed: 118, from: 0.06, until: 0.26, wait: 1 },
   /** Each point of STEAL over or under 4 adds this to the reach. */
   perPoint: 1.6,
   /** A slide this close to a man before it has met the ball brings him down. */
@@ -165,7 +166,7 @@ export const GESTURE = {
 } as const;
 
 /** The blue joystick. `reach` is how far it goes, in design pixels of the frame; the rest are shares of that. */
-export const STICK = { reach: 130, dead: 0.22, /** Pushed this far he sprints. */ rim: 0.9 } as const;
+export const STICK = { reach: 130, dead: 0.22, /** Pushed this far he sprints. */ rim: 0.82 } as const;
 
 export const MATCH = {
   seconds: 120,
@@ -227,9 +228,10 @@ export const SAND = {
   /** Grains for the lightest landing and the heaviest, and how hard that one is. */
   land: [7, 20],
   full: 190,
-  /** Grains a second off a ball that rolls at full tilt, and off somebody who slides. */
+  /** Grains a second off a ball that rolls at full tilt, and off somebody who slides or sprints. */
   roll: 60,
   slide: 170,
+  sprint: 26,
   /** Slower than this nothing is thrown up. */
   still: 28,
   most: 320,

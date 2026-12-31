@@ -224,6 +224,21 @@ describe('winning it back', () => {
     const heard = until(m, 0.3, (t) => (t < 0.01 ? { ...STILL, act: { do: 'poke' } } : STILL));
     expect(heard.some((e) => e.what === 'steal')).toBe(true);
   });
+  it('never gets him anywhere faster than running, however often he slides or pokes', () => {
+    const run = (what?: 'slide' | 'poke'): number => {
+      const m = alone();
+      m.owner = undefined;
+      m.hero.x = 20;
+      for (let t = 0; t < 4; t += DT) {
+        Object.assign(m.ball, { x: m.hero.x + 200, y: 200, z: 0, vx: 0, vy: 0 });
+        m.step(DT, { ...STILL, mx: 1, sprint: true, act: what && { do: what } });
+      }
+      return m.hero.x - 20;
+    };
+    expect(run('slide')).toBeLessThan(run() * 0.92);
+    // A poke is a step forward, no more.
+    expect(run('poke')).toBeLessThan(run() * 1.03);
+  });
   it('calls a foul on a slide that meets the man before the ball, and gives him the free kick', () => {
     let fouls = 0;
     for (let seed = 1; seed < 8; seed++) {
