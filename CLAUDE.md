@@ -13,5 +13,8 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - The mark on whoever has the ball (`src/views/holder.ts`) is yellow for Adorninho alone, so that yellow always means the player has it. Nobody without the ball is marked.
 - Clubs are decoration: they have no strength. A crest uses the colours of the club's shirt and no other, flat (`tools/art/crests.py`).
 - The repository is public. The real clubs that inspired these are not named in it.
+- People are painted once, in a kit of flat regions, and dyed when loaded (`src/game/dye.ts`, `tools/art/code_kit.py`). A change to a move means painting everybody again: `export.py people`.
+- A scene gets its people from `wardrobe.ts`, never a file by name, and waits for them. Every scene answers to green (go) and yellow (back) through `readPick`.
+- The game plays with no network: everything it needs is in the build, and nothing is fetched from elsewhere.
 - Every match has the next of the seven boards (`boardFor`).
 - Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.

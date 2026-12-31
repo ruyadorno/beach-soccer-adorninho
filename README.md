@@ -2,11 +2,13 @@
 
 Two-a-side beach soccer with Adorninho, on the console of [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho), with a joystick in the place of its blue button.
 
-**Status: proof of concept.** One match of one period can be played: the Vultures against the Porks, two against two, in English, Portuguese and French. The playoff, the other clubs and people, the album and the rest are still mockups.
+A cup for sixteen clubs, in English, Portuguese and French. Pick a shirt and a teammate out of 31, win four matches of three two-minute periods, and lift the cup in front of a stand that starts almost empty and ends full. Lose one and it is over. Around the cup there are a story, a practice, moving tips, an album of 20 stickers, pictures to share and a board of the best runs on the device.
 
-![Dribbling, turning and a meteor shot in the proof of concept](docs/design/clip-poc.gif)
+![The story, the shirts, the teammates, a match, a penalty, the cup, a defeat and a tip](docs/design/full-game.png)
 
-The clip runs in the game, from a position set up for it, with the others kept out of the way. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
+![Dribbling, turning and a meteor shot](docs/design/clip-poc.gif)
+
+Both come from the game, the clip from a position set up for it. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick.
 
 ## Playing it
 
@@ -47,17 +49,28 @@ Everything Adorninho does puts something in the power bar under the score, and s
 
 A goal of ours is shown again after the celebration. The joystick winds it back or plays it faster, yellow pauses it and green skips it.
 
+### The cup
+
+A match level after three periods goes on until a golden goal, and after that to penalties, three for each side. A foul close to the goal is a penalty too. Adorninho takes all of ours (aim with the joystick, hold green) and guards against all of theirs (move, and dive with green). Clubs are only shirts: what gets harder from round to round is how fast and how well the rivals think (`RIVALS.rounds` in `src/tuning.ts`).
+
+A cup is kept between matches, so it can be left and taken up again. It lives in the browser with the album and the board; nothing is sent anywhere.
+
+### On the home screen
+
+The game is a web app that can be installed and then plays with no network. The menu under the picture has an INSTALL button where the browser allows it, and says how it is done by hand on an iPhone. It needs an address of its own over https: inside another page the button is not there. `vite.config.ts` writes `dist/sw.js` with the list of everything in the build. The shared links and the page's own address are `GAME_URL` in `src/config.ts` and in `index.html`: change both when the game gets its address.
+
 ## How it is built
 
 Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.
 
 - `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides, `powers.ts` what turns up on the sand, `replay.ts` the tape the picture is drawn from and the goals seen again. The same seed and the same orders always play the same match.
+  `cup.ts` is the draw and the other matches, `penalty.ts` the spot, `tally.ts` and `stickers.ts` what earns a sticker, `tips.ts` the scripted lessons, `share.ts` the texts and the dare link.
 - `src/tuning.ts`: every speed, distance and timing.
 - `src/input/`: the joystick (`thumb.ts`), the two buttons (`intents.ts`), and one controller that a thumb, a keyboard and a gamepad all go through (`keys.ts`, `controls.ts`).
-- `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.
+- `src/scenes/` and `src/views/`: the pictures, a scene for each screen. `wardrobe.ts` loads only the people a screen needs and dyes their kit in the club's colours (`src/game/dye.ts`). `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.
 - `public/assets/` is painted by `python3 tools/art/export.py`.
 
-`?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho, `&seconds=20` shortens the match and `&seed=3` repeats one. `?board=led` picks the board under the stand (`BOARDS` in `src/game/squads.ts`); otherwise each match has the next of the seven.
+`?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho, `&seconds=20` shortens the periods, `&seed=3` repeats a match and `&scene=Album` opens a screen. `?board=led` picks the board under the stand (`BOARDS` in `src/game/squads.ts`); otherwise each match has the next of the seven.
 
 Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
 
@@ -80,7 +93,7 @@ node tools/art/console_shots.cjs http://localhost:5199/ OUT name=score,period,go
 python3 tools/art/console_clip.py BEFORE AFTER OUT.gif
 ```
 
-What the game itself loads is painted by `python3 tools/art/export.py`. Its `things` also need a checkout of `jogo-do-coco-adorninho` beside this one, where the coconuts and the crab come from.
+What the game itself loads is painted by `python3 tools/art/export.py`, or some of it: `export.py people`. The first time, all 32 people take over ten minutes. The app's icons come from `python3 tools/art/icons.py`. Its `things` also need a checkout of `jogo-do-coco-adorninho` beside this one, where the coconuts and the crab come from.
 
 Adorninho is never drawn in the Roosters' kit: `cast.py` refuses to. Pictures that stand for the game use the Vultures.
 

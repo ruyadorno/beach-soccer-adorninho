@@ -56,7 +56,7 @@ export const PT: Words = {
     champion: 'CAMPEÃO!',
     with: 'COM {name}',
   },
-  during: { period: '{n}º TEMPO', ended: 'FIM DO {n}º TEMPO', ends: 'TROCA DE LADO', penalty: 'PÊNALTI!', penalties: 'PÊNALTIS!', each: 'TRÊS PARA CADA', shoot: 'VOCÊ BATE', save: 'VOCÊ DEFENDE', saved: 'DEFENDEU!', missed: 'PRA FORA!', aim: 'DIRECIONAL: MIRA', hold: 'SEGURE: CHUTA', move: 'DIRECIONAL: ANDA', dive: 'PULA', practice: 'TREINO' },
+  during: { period: 'TEMPO {n}', ended: 'FIM DO TEMPO {n}', ends: 'TROCA DE LADO', penalty: 'PÊNALTI!', penalties: 'PÊNALTIS!', each: 'TRÊS PARA CADA', shoot: 'VOCÊ BATE', save: 'VOCÊ DEFENDE', saved: 'DEFENDEU!', missed: 'PRA FORA!', aim: 'DIRECIONAL: MIRA', hold: 'SEGURE: CHUTA', move: 'DIRECIONAL: ANDA', dive: 'PULA', practice: 'TREINO' },
   tally: { title: 'FIM DE JOGO', pens: 'NOS PÊNALTIS', goals: 'GOLS', air: 'PELO ALTO', clear: 'DOIS DE FRENTE', all: 'NESTE JOGO', total: 'PONTOS', next: ['PARA AS QUARTAS', 'PARA A SEMIFINAL', 'PARA A FINAL', 'LEVANTAR A TAÇA'], on: 'CONTINUAR' },
   lost: { title: 'GAME OVER', reached: ['CAIU NAS OITAVAS', 'CAIU NAS QUARTAS', 'CAIU NA SEMIFINAL', 'QUASE: PERDEU A FINAL'], line: 'AMANHÃ O MAR CONTINUA AQUI.', score: 'PONTOS', on: 'CONTINUAR' },
   won: { title: 'CAMPEÕES!', lines: ['A PRAIA INTEIRA\nINVADE A AREIA.', 'ADORNINHO LEVANTA A TAÇA,\nE A PRAIA LEVANTA ADORNINHO.', 'NADA MAL PARA UMA\nBOLA VELHA.'], on: 'CONTINUAR' },

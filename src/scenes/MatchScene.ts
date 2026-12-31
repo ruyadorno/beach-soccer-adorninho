@@ -40,6 +40,9 @@ import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf } from '../vi
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
 
+/** Where the big words and the ones under them are. */
+const SAID = { big: 30, small: 50 };
+
 /** The colours a special ball leaves behind it, from its head to its tail. */
 const TAIL = {
   meteor: [0xfff2a0, 0xffb020, 0xff6a1c, 0xc02818],
@@ -180,13 +183,13 @@ export class MatchScene extends Phaser.Scene {
     this.ui = new Layer(this);
     this.ui.panel(3, 3, 108, 17, 0.84);
     this.ui.add(crest(this, this.clubs[0], 15, 5, 4));
-    this.ui.add(crest(this, this.clubs[1], 15, 94, 4));
+    if (!this.practice) this.ui.add(crest(this, this.clubs[1], 15, 94, 4));
     this.ui.text(23, 9, codeOf(this.clubs[0]), INK.white, 'tiny', 0);
-    this.ui.text(77, 9, codeOf(this.clubs[1]), INK.white, 'tiny', 0);
+    if (!this.practice) this.ui.text(77, 9, codeOf(this.clubs[1]), INK.white, 'tiny', 0);
     this.bar = this.ui.add(this.add.graphics());
     this.goals = this.ui.text(57, 8, '0-0', INK.yellow);
-    this.big = this.ui.text(VIEW / 2, 30, '', INK.yellow).setScale(2);
-    this.small = this.ui.text(VIEW / 2, 50, '', INK.white);
+    this.big = this.ui.text(VIEW / 2, SAID.big, '', INK.yellow).setScale(2);
+    this.small = this.ui.text(VIEW / 2, SAID.small, '', INK.white);
     this.spots = this.ui.add(this.add.graphics());
     this.curtain = this.ui.add(this.add.rectangle(0, 0, VIEW, VIEW, INK.dark, 0).setOrigin(0, 0), 1980);
     if (this.practice) this.ui.text(VIEW - 5, 7, STR.during.practice, INK.yellow, 'tiny', 1);
@@ -481,6 +484,10 @@ export class MatchScene extends Phaser.Scene {
     this.big.x = Math.round((VIEW - this.big.width) / 2);
     this.small.setText(under);
     this.small.x = Math.round((VIEW - this.small.width) / 2);
+    // The dots of a shoot-out are where the words go.
+    const down = this.match.shootOut ? 13 : 0;
+    this.big.y = SAID.big + down;
+    this.small.y = SAID.small + down;
     this.bigFor = seconds;
   }
 
