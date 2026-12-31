@@ -41,7 +41,7 @@ export class TipsScene extends Phaser.Scene {
   }
 
   preload(): void {
-    loadPeople(this, ['tranca', 'menina', 'jamanta']);
+    loadPeople(this, ['adorninho', 'tranca', 'menina', 'jamanta']);
   }
 
   create(): void {

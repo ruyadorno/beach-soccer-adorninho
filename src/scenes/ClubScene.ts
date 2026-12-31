@@ -11,7 +11,7 @@ import { STR } from '../strings';
 import { fitCamera } from '../view';
 import { Backing } from '../views/backing';
 import { INK } from '../views/ui';
-import { crest, dress, sheetsOf } from '../views/wardrobe';
+import { crest, dress, loadPeople, sheetsOf } from '../views/wardrobe';
 
 const COLS = 4;
 const cell = (i: number): [number, number] => [8 + (i % COLS) * 36, 22 + Math.floor(i / COLS) * 43];
@@ -30,6 +30,10 @@ export class ClubScene extends Phaser.Scene {
 
   constructor() {
     super('Club');
+  }
+
+  preload(): void {
+    loadPeople(this, ['adorninho']);
   }
 
   create(): void {

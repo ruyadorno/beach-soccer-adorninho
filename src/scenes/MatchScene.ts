@@ -35,7 +35,7 @@ import { Banner } from '../views/banner';
 import { Things } from '../views/things';
 import { StickerToast } from '../views/stickerToast';
 import { INK, Layer, powerBar } from '../views/ui';
-import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf } from '../views/wardrobe';
+import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf, tidy } from '../views/wardrobe';
 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
@@ -110,6 +110,9 @@ export class MatchScene extends Phaser.Scene {
   private changed = false;
   private cam = 240;
   private rest = 0;
+  /** When the match was last written down, on its own clock. */
+  private keptAt = 0;
+  private keptIn?: Match['phase'];
 
   constructor() {
     super('Match');
@@ -144,10 +147,14 @@ export class MatchScene extends Phaser.Scene {
     const params = new URLSearchParams(location.search);
     const n = storage.nextMatch();
     const asked = params.get('board') as Board | null;
-    this.board = asked && BOARDS.includes(asked) ? asked : boardFor(n);
+    // A match that was cut short, by a call or by the phone closing the page, goes on from its score and its clock.
+    const kept = this.cup ? storage.match(this.cup) : undefined;
+    this.board = asked && BOARDS.includes(asked) ? asked : (kept?.board ?? boardFor(n));
+    this.keptAt = 0;
     fitCamera(this).setBackgroundColor('#120e16');
     const seconds = DEBUG ? Number(params.get('seconds')) || undefined : undefined;
     this.match = new Match({ people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed: (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0, seconds, auto: DEBUG && params.has('auto') });
+    if (kept) this.match.restore(kept.so);
     this.controls = new Controls(thumb, intents, keys, () => navigator.getGamepads?.() ?? []);
     dressStand(this, this.round, ...this.clubs);
     this.arena = new Arena(this, this.board, CUP.light[this.round]);
@@ -158,6 +165,7 @@ export class MatchScene extends Phaser.Scene {
       dress(this, id, kits[i < 2 ? 0 : 1], `p${i}`);
       return new Figure(this, sheets, `p${i}`);
     });
+    tidy(this);
     this.apito = new Figure(this, sheets, 'apito');
     this.ref = { x: PITCH.length / 2 - 40, face: 1, speed: 0, clock: 0, blow: 0 };
     this.ballShadow = this.add.image(0, 0, 'shadow-11').setAlpha(0.45).setDepth(DEPTH.shadows);
@@ -193,7 +201,7 @@ export class MatchScene extends Phaser.Scene {
     this.spots = this.ui.add(this.add.graphics());
     this.curtain = this.ui.add(this.add.rectangle(0, 0, VIEW, VIEW, INK.dark, 0).setOrigin(0, 0), 1980);
     if (this.practice) this.ui.text(VIEW - 5, 7, STR.during.practice, INK.yellow, 'tiny', 1);
-    this.say(this.cup ? STR.cup.rounds[this.round]! : STR.during.practice, MATCH.kickoff + 0.6, this.cup ? fill(STR.during.period, { n: 1 }) : '');
+    this.say(this.cup ? STR.cup.rounds[this.round]! : STR.during.practice, MATCH.kickoff + 0.6, !this.cup ? '' : this.match.golden ? STR.match.golden : fill(STR.during.period, { n: this.match.period }));
     freshMenu();
     this.controls.reset();
   }
@@ -211,6 +219,13 @@ export class MatchScene extends Phaser.Scene {
     this.draw(dt, this.replay ? dt * Math.min(1.5, Math.abs(this.replay.rate)) : dt);
     this.toast.update(dt);
     if (this.match.phase === 'over') this.full();
+    else if (this.cup && (this.match.t - this.keptAt > 1 || this.match.phase !== this.keptIn)) this.keep();
+  }
+
+  private keep(): void {
+    this.keptAt = this.match.t;
+    this.keptIn = this.match.phase;
+    storage.saveMatch(this.cup!, { board: this.board, so: this.match.saved() });
   }
 
   private tick(dt: number): void {
@@ -666,6 +681,7 @@ export class MatchScene extends Phaser.Scene {
     sfx(m.winner === 0 ? 'won' : 'over');
     this.say(STR.match.end, 1.6);
     if (!this.cup) return;
+    storage.dropMatch();
     // It is written down at once: leaving now does not take a defeat back.
     this.after = played(this.cup, { score: [...m.score], ...(out ? { pens: [out.scored(0), out.scored(1)] } : {}) }, m.points);
     storage.saveCup(isIn(this.after) && !isChampion(this.after) ? this.after : undefined);

@@ -41,7 +41,7 @@ export class BracketScene extends Phaser.Scene {
     const cup = storage.cup();
     if (!cup) return;
     // What the match will need, while the draw is looked at.
-    loadPeople(this, [cup.mate, ...cup.pairs[rivalOf(cup)]!]);
+    loadPeople(this, ['adorninho', cup.mate, ...cup.pairs[rivalOf(cup)]!]);
     loadStand(this, roundOf(cup));
   }
 

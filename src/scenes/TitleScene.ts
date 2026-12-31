@@ -22,7 +22,7 @@ import { fitCamera } from '../view';
 import { Arena } from '../views/arena';
 import { Show } from '../views/show';
 import { INK, Layer } from '../views/ui';
-import { dress, dressStand } from '../views/wardrobe';
+import { dress, dressStand, loadPeople } from '../views/wardrobe';
 
 type Item = 'play' | 'resume' | 'fresh' | 'practice' | 'story' | 'tips' | 'scores' | 'album' | 'share';
 const TOP = 87;
@@ -47,6 +47,10 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() {
     super('Title');
+  }
+
+  preload(): void {
+    loadPeople(this, ['adorninho']);
   }
 
   create(): void {

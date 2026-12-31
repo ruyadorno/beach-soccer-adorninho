@@ -63,7 +63,7 @@ export class ChampionScene extends Phaser.Scene {
   }
 
   preload(): void {
-    loadPeople(this, [this.cup.mate]);
+    loadPeople(this, ['adorninho', this.cup.mate, 'everybody']);
     loadStand(this, 3);
   }
 

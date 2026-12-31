@@ -117,7 +117,8 @@ export class Sandstorm {
     for (const d of this.dents) {
       d.age += dt / 5;
       const x = d.x - cam + lean(d.y);
-      this.ground.fillStyle(0xb07a42, 0.6 * (1 - d.age)).fillEllipse(x, d.y, 9, 3);
+      // Three bars and not an ellipse: there are up to forty of these, and each point of one is something to throw away.
+      this.ground.fillStyle(0xb07a42, 0.6 * (1 - d.age)).fillRect(x - 3, d.y - 1.5, 6, 0.75).fillRect(x - 4.5, d.y - 0.75, 9, 1.5).fillRect(x - 3, d.y + 0.75, 6, 0.75);
       this.ground.fillStyle(0xfff6d6, 0.6 * (1 - d.age)).fillRect(x - 3, d.y + 2, 7, 1);
     }
     this.dents = this.dents.filter((d) => d.age < 1);

@@ -24,8 +24,10 @@ export class Arena {
   private readonly nets: Record<'left' | 'right', Phaser.GameObjects.Sprite>;
   private readonly flags: Array<{ s: Phaser.GameObjects.Sprite; x: number; row: number }> = [];
   private readonly sea: Phaser.Textures.CanvasTexture;
+  private readonly waves: Phaser.GameObjects.Image;
   private readonly pixels: ImageData;
-  private seaDrawn = -1;
+  /** When the sea was last painted, and from where along the pitch. */
+  private seaDrawn = { step: -1, x0: 0 };
   private bulge?: { side: 'left' | 'right'; row: number; at: number };
 
   constructor(
@@ -58,11 +60,17 @@ export class Arena {
       const y = PITCH.back + 4;
       this.flags.push({ s: scene.add.sprite(0, y, 'flags', row * 3).setOrigin(2 / 16, 22 / 24).setDepth(DEPTH.play + PITCH.back + 3), x: x + lean(y), row });
     }
-    const h = VIEW - SEA_TOP;
-    if (scene.textures.exists('sea')) scene.textures.remove('sea');
-    this.sea = scene.textures.createCanvas('sea', VIEW, h)!;
-    this.pixels = this.sea.context.createImageData(VIEW, h);
-    scene.add.image(0, SEA_TOP, 'sea').setOrigin(0, 0).setDepth(DEPTH.sea);
+    // One canvas for as long as the page lives, kept where the processor can reach it.
+    if (!scene.textures.exists('sea')) {
+      const canvas = document.createElement('canvas');
+      canvas.width = VIEW + 2 * SPARE;
+      canvas.height = VIEW - SEA_TOP;
+      canvas.getContext('2d', { willReadFrequently: true });
+      scene.textures.addCanvas('sea', canvas);
+    }
+    this.sea = scene.textures.get('sea') as Phaser.Textures.CanvasTexture;
+    this.pixels = this.sea.context.createImageData(this.sea.width, this.sea.height);
+    this.waves = scene.add.image(0, SEA_TOP, 'sea').setOrigin(0, 0).setDepth(DEPTH.sea);
     if (mood !== 'noon') light(scene, mood);
   }
 
@@ -99,13 +107,22 @@ export class Arena {
     this.paintSea(cam, t);
   }
 
-  /** The sea, a pixel at a time and twenty times a second, as `tools/art/pitch.py` paints it. */
+  /**
+   * The sea, a pixel at a time and fifteen times a second, as `tools/art/pitch.py` paints it. Every
+   * painting is a picture sent to the graphics chip, and a phone pays for each, so it is painted a
+   * little wider than the view and slides with it in between.
+   */
   private paintSea(cam: number, t: number): void {
-    const step = Math.floor(t * 20);
-    const x0 = Math.floor(cam);
-    const key = step * 4096 + x0;
-    if (key === this.seaDrawn) return;
-    this.seaDrawn = key;
+    const step = Math.floor(t * 15);
+    const at = Math.floor(cam);
+    const off = this.seaDrawn.x0 - at;
+    if (step === this.seaDrawn.step && off <= 0 && off >= -2 * SPARE) {
+      this.waves.x = off;
+      return;
+    }
+    const x0 = at - SPARE;
+    this.seaDrawn = { step, x0 };
+    this.waves.x = -SPARE;
     const { data, width, height } = this.pixels;
     data.fill(0);
     const put = (x: number, y: number, r: number, g: number, b: number, a: number): void => {
@@ -116,7 +133,7 @@ export class Arena {
       data[i + 3] = a * 255;
     };
     const twinkle = Math.floor(t * 3);
-    for (let x = 0; x < VIEW; x++) {
+    for (let x = 0; x < width; x++) {
       const xw = x + x0;
       const e = seaEdge(xw, t);
       const ei = Math.round(e);
@@ -145,6 +162,8 @@ export class Arena {
 }
 
 const SEA_TOP = 200;
+/** How much more of the sea than the view is painted at each side. */
+const SPARE = 16;
 
 function hash(a: number, b: number, c: number): number {
   let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647 ^ 0x5bd1e995)) | 0;

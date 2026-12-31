@@ -53,7 +53,7 @@ A goal of ours is shown again after the celebration. The joystick winds it back 
 
 A match level after three periods goes on until a golden goal, and after that to penalties, three for each side. A foul close to the goal is a penalty too. Adorninho takes all of ours (aim with the joystick, hold green) and guards against all of theirs (move, and dive with green). Clubs are only shirts: what gets harder from round to round is how fast and how well the rivals think (`RIVALS.rounds` in `src/tuning.ts`).
 
-A cup is kept between matches, so it can be left and taken up again. It lives in the browser with the album and the board; nothing is sent anywhere.
+A cup is kept between matches, and a match while it is played: leave in the middle, and RESUME goes on from a kick-off with the same score and clock. It lives in the browser with the album and the board; nothing is sent anywhere.
 
 ### On the home screen
 

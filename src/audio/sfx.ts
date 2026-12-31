@@ -1,6 +1,6 @@
 import { Kept } from '../game/kept';
 import { SOUND } from '../tuning';
-import { audio } from './engine';
+import { audio, letGo } from './engine';
 import { noteToFreq } from './notes';
 
 /** Sound effects, all synthesized on the spot: square and triangle waves and a little noise. */
@@ -39,6 +39,7 @@ function tone(t: Tone): void {
   g.gain.setValueAtTime(peak, start + t.dur * 0.6);
   g.gain.exponentialRampToValueAtTime(0.0001, start + t.dur);
   osc.connect(g).connect(audio.sfxBus!);
+  letGo(osc, g);
   osc.start(start);
   osc.stop(start + t.dur + 0.02);
 }
@@ -56,6 +57,7 @@ function hiss(h: Hiss): void {
   g.gain.setValueAtTime(h.gain ?? 0.3, start);
   g.gain.exponentialRampToValueAtTime(0.0001, start + h.dur);
   src.connect(f).connect(g).connect(audio.sfxBus!);
+  letGo(src, f, g);
   src.start(start, Math.random() * 0.5, h.dur + 0.02);
 }
 

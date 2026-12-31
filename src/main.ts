@@ -47,6 +47,13 @@ const game = new Phaser.Game({
   url: HOME_URL,
   backgroundColor: '#000000',
   render: { smoothPixelArt: true },
+  // Pictures and shapes come with smooth edges of their own here. Smoothing the whole screen once more,
+  // which `smoothPixelArt` turns on, takes four times its room in memory for nothing.
+  callbacks: {
+    preBoot: (g) => {
+      (g.config as { antialiasGL: boolean }).antialiasGL = false;
+    },
+  },
   input: { activePointers: 3 },
   audio: { noAudio: true }, // sound is synthesized in src/audio, not played by Phaser
   scale: {
@@ -122,6 +129,8 @@ window.addEventListener('blur', lookAway);
 app.onCommand((c) => {
   const practice = matchUp()?.practising ?? false;
   for (const s of game.scene.getScenes(true)) game.scene.stop(s.scene.key);
+  // Starting again is from nothing. Leaving is not: the match waits.
+  if (c === 'restart') storage.dropMatch();
   if (c === 'restart') game.scene.start('Match', { practice });
   else game.scene.start('Title');
 });

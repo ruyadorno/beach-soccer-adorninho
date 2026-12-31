@@ -42,7 +42,7 @@ export class GameOverScene extends Phaser.Scene {
 
   preload(): void {
     const { cup, rival } = this.end;
-    loadPeople(this, [cup.mate, ...cup.pairs[rival]!]);
+    loadPeople(this, ['adorninho', cup.mate, ...cup.pairs[rival]!]);
     loadStand(this, reachedBy(cup));
   }
 

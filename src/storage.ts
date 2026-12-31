@@ -1,6 +1,8 @@
 import { type Cup, readCup } from './game/cup';
 import { type ScoreEntry, cleanBoard } from './game/leaderboard';
 import type { Dare } from './game/share';
+import type { Saved } from './game/match';
+import { BOARDS, type Board } from './game/squads';
 import { type Album, cleanAlbum } from './game/stickers';
 
 /**
@@ -25,6 +27,14 @@ function write(key: string, value: unknown): void {
     // nothing to do: the game goes on without saving
   }
 }
+
+export interface KeptMatch {
+  so: Saved;
+  board: Board;
+}
+
+/** Which match of which cup it is. */
+const nameOf = (c: Cup): string => `${c.seed} ${c.club} ${c.mate} ${c.results.length}`;
 
 let played = 0;
 
@@ -57,6 +67,16 @@ export const storage = {
   /** The cup that is still going on, kept between its matches. */
   cup: (): Cup | undefined => readCup(read('cup')),
   saveCup: (cup: Cup | undefined): void => write('cup', cup ?? null),
+  /** A match of the cup that is being played, for when the page goes away in the middle of it. */
+  match: (cup: Cup): KeptMatch | undefined => {
+    const v = read('match') as (KeptMatch & { cup: string }) | null | undefined;
+    if (!v || v.cup !== nameOf(cup)) return undefined;
+    const { so, board } = v;
+    const numbers = so && [so.period, so.left, so.points, so.bar, so.side, so.score?.[0], so.score?.[1], so.tally?.steals];
+    return numbers && numbers.every(Number.isFinite) && Array.isArray(so.tally.goals) && BOARDS.includes(board) ? v : undefined;
+  },
+  saveMatch: (cup: Cup, m: KeptMatch): void => write('match', { ...m, cup: nameOf(cup) }),
+  dropMatch: (): void => write('match', null),
   /** The club and the teammate picked last, where the pickers begin. */
   lastPick: (): { club?: string; mate?: string } => {
     const v = read('pick');

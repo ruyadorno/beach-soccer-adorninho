@@ -11,7 +11,7 @@ import { STR } from '../strings';
 import { fitCamera } from '../view';
 import { Backing } from '../views/backing';
 import { INK } from '../views/ui';
-import { dressEverybody, extra, sheetsOf } from '../views/wardrobe';
+import { dressEverybody, extra, loadPeople, sheetsOf } from '../views/wardrobe';
 
 const COLS = 8;
 const ROWS = 4;
@@ -36,6 +36,10 @@ export class MateScene extends Phaser.Scene {
 
   constructor() {
     super('Mate');
+  }
+
+  preload(): void {
+    loadPeople(this, ['everybody']);
   }
 
   create(data: { club?: ClubId }): void {

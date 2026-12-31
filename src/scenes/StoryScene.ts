@@ -11,7 +11,7 @@ import { STR } from '../strings';
 import { fitCamera } from '../view';
 import { Arena } from '../views/arena';
 import { INK, Layer } from '../views/ui';
-import { crest, dressEverybody, dressStand, extra, sheetsOf } from '../views/wardrobe';
+import { crest, dressEverybody, dressStand, extra, loadPeople, sheetsOf } from '../views/wardrobe';
 import { Words } from '../views/words';
 
 /** Seconds a picture stays once its words are written, if nobody presses anything. */
@@ -34,6 +34,10 @@ export class StoryScene extends Phaser.Scene {
 
   constructor() {
     super('Story');
+  }
+
+  preload(): void {
+    loadPeople(this, ['everybody']);
   }
 
   create(data: { next?: string }): void {

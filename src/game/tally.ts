@@ -38,6 +38,15 @@ export class Tally {
   private pass = -9;
   private afloat = -9;
 
+  saved() {
+    const { goals, steals, slides, saves, passes, things, penaltiesSaved, behind, wave } = this;
+    return { goals: [...goals], steals, slides, saves, passes, things, penaltiesSaved, behind, wave };
+  }
+
+  restore(s: ReturnType<Tally['saved']>): void {
+    Object.assign(this, s, { goals: [...s.goals] });
+  }
+
   did(what: string): void {
     if (what === 'steal') this.steals++;
     else if (what === 'save') this.saves++;

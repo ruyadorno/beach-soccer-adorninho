@@ -68,6 +68,18 @@ export interface MatchSetup {
   shown?: boolean;
 }
 
+/** All that has to be kept of a match for it to go on another time, from a kick-off with this score and this clock. */
+export interface Saved {
+  period: number;
+  left: number;
+  score: [number, number];
+  points: number;
+  bar: number;
+  /** The side that kicks off. */
+  side: 0 | 1;
+  tally: ReturnType<Tally['saved']>;
+}
+
 /**
  * One match, with no picture and no sound: four people, a ball and a clock. The same seed and the
  * same orders always play the same match.
@@ -190,6 +202,26 @@ export class Match {
 
   private tell(what: MatchEvent['what'], hard = 0, at: { x: number; y: number } = this.ball, kind?: KickKind, more: Pick<MatchEvent, 'power' | 'by' | 'shot'> = {}): void {
     this.events.push({ what, x: at.x, y: at.y, hard, kind, ...more });
+  }
+
+  /** What to keep of it, at any moment before its end. */
+  saved(): Saved {
+    const { period, left, points } = this;
+    const side = this.phase === 'goal' ? (this.last!.side ? 0 : 1) : (this.owner?.side ?? this.struck?.by.side ?? 0);
+    return { period, left, score: [...this.score], points, bar: this.fired ? 0 : this.bar, side, tally: this.tally.saved() };
+  }
+
+  /** Goes on from there. Call it before the first step. */
+  restore(s: Saved): void {
+    this.period = s.period;
+    this.golden = s.period > this.periods;
+    this.left = s.left;
+    this.score = [...s.score];
+    this.points = s.points;
+    this.bar = s.bar;
+    this.tally.restore(s.tally);
+    this.face(s.period % 2 ? 1 : -1);
+    this.lineUp(s.side);
   }
 
   // ------------------------------------------------------------------ the power bar
