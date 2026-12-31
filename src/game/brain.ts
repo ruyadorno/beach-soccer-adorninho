@@ -52,7 +52,14 @@ export class Brain {
     const ease = me.side === 1 ? RIVALS.effort : 1;
     const k = near ? 0 : Math.min(1, Math.hypot(dx, dy) / 14) * ease;
     const d = Math.max(1, Math.hypot(dx, dy));
-    return { mx: (dx / d) * k, my: clamp((dy / d) * k * 1.3, -1, 1), sprint: plan.sprint && !near, shield: plan.shield, bend: 0, act: this.act };
+    let [ux, uy] = [dx / d, dy / d];
+    // Round a crab or a jellyfish, by the side he is already on.
+    const bad = this.match.powers.inTheWay(me, ux, uy);
+    if (bad) {
+      const s = (bad.y - me.y) * ux - (bad.x - me.x) * uy > 0 ? 1 : -1;
+      [ux, uy] = [(ux + uy * s) * Math.SQRT1_2, (uy - ux * s) * Math.SQRT1_2];
+    }
+    return { mx: ux * k, my: clamp(uy * k * 1.3, -1, 1), sprint: plan.sprint && !near, shield: plan.shield, bend: 0, act: this.act };
   }
 
   private to(x: number, y: number, sprint = false, shield = false): void {

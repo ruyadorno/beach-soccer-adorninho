@@ -31,7 +31,7 @@ export const PT: Words = {
     gold: 'COCO DOURADO: CHUTE METEORO',
     ice: 'COCO GELADO: CHUTE DE GELO',
     hibiscus: 'HIBISCO: TIME MELHOR',
-    crab: 'SIRI: ATRASA OS RIVAIS',
+    crab: 'SIRI: BELISCA. DESVIE!',
     jelly: 'ÁGUA-VIVA: QUEIMA. DESVIE!',
   },
   taken: {

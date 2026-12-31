@@ -123,7 +123,7 @@ export class TitleScene extends Phaser.Scene {
     this.figure.man(m.hero, this.cam);
     const b = m.ball;
     const x = b.x - this.cam + lean(b.y);
-    this.ball.setPosition(x, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6).setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8);
+    this.ball.setPosition(x, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6).setFrame(((Math.round((b.spin * 4) / Math.PI) % 8) + 8) % 8);
     this.ballShadow.setPosition(x, b.y + 1);
   }
 

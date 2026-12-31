@@ -31,7 +31,7 @@ export const FR: Words = {
     gold: 'COCO DORÉE: TIR MÉTÉORE',
     ice: 'COCO GLACÉE: TIR DE GLACE',
     hibiscus: 'HIBISCUS: ÉQUIPE EN FORME',
-    crab: 'CRABE: RALENTIT LES RIVAUX',
+    crab: 'CRABE: ÇA PINCE. ÉVITER!',
     jelly: 'MÉDUSE: ÇA PIQUE. ÉVITER!',
   },
   taken: {

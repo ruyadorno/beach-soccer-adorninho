@@ -35,7 +35,7 @@ export const EN = {
     gold: 'GOLDEN COCONUT: METEOR SHOT',
     ice: 'COLD COCONUT: FREEZING SHOT',
     hibiscus: 'HIBISCUS: A BETTER TEAM',
-    crab: 'CRAB: SLOWS THE RIVALS',
+    crab: 'CRAB: IT PINCHES. AVOID!',
     jelly: 'JELLYFISH: IT STINGS. AVOID!',
   },
   taken: {

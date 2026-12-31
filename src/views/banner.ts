@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { VIEW } from '../config';
 import type { Man } from '../game/man';
-import { POWERS, type Power, gift } from '../game/powers';
+import { BAD, POWERS, type Power, gift } from '../game/powers';
 import { STR } from '../strings';
 import { GLOW } from '../tuning';
 import { INK } from './ui';
@@ -14,8 +14,7 @@ const GOOD = 0x8cf0a0;
 export function effect(kind: Power, by: Man): string {
   if (kind === 'gold' || kind === 'ice') return STR.feels[kind];
   const { who, stats } = gift(kind);
-  const ours = (who === 'others') !== (by.side === 0);
-  const name = who === 'taker' ? by.who.name : ours ? STR.feels.us : STR.feels.them;
+  const name = who === 'taker' ? by.who.name : by.side === 0 ? STR.feels.us : STR.feels.them;
   return `${name}: ${stats.map(([k, v]) => `${STR.stats[k]}${v > 0 ? '+' : ''}${v}`).join(' ')}`;
 }
 
@@ -44,7 +43,7 @@ export class Banner {
 
   show(kind: Power, by: Man): void {
     // Good news for Adorninho's side in yellow and green, bad news in pink.
-    const good = (by.side === 0) === (kind !== 'jelly');
+    const good = (by.side === 0) === !BAD.has(kind);
     this.icon.setFrame(POWERS.indexOf(kind)).setVisible(true);
     this.put(STR.taken[kind], effect(kind, by), good);
   }

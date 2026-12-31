@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { VIEW } from '../config';
-import { POWERS } from '../game/powers';
+import { BAD, POWERS } from '../game/powers';
 import { STR } from '../strings';
 import { type Hint, INK, Layer, powerBar } from './ui';
 
@@ -50,7 +50,7 @@ function things(l: Layer): void {
   POWERS.forEach((k, i) => {
     const y = 32 + i * 26;
     l.add(l.scene.add.sprite(34, y + 22, 'things', i * 4).setOrigin(0.5, 1));
-    l.text(56, y + 9, STR.things[k], k === 'jelly' ? INK.pink : INK.white, 'tiny', 0);
+    l.text(56, y + 9, STR.things[k], BAD.has(k) ? INK.pink : INK.white, 'tiny', 0);
   });
   powerBar(l.add(l.scene.add.graphics()), 16, 198, 36, 0.7, 0);
   l.text(56, 194, STR.bar.how, INK.yellow, 'tiny', 0);

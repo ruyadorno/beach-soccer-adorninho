@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STILL } from '../src/game/man';
 import { Match, type MatchEvent } from '../src/game/match';
-import { POWERS, type Power, use } from '../src/game/powers';
+import { BAD, POWERS, type Power, use } from '../src/game/powers';
 import { ADORNINHO, BIA, JAMANTA, TRANCA } from '../src/game/squads';
 import { POWER } from '../src/tuning';
 
@@ -48,8 +48,24 @@ describe('the things on the sand', () => {
     };
     expect(change('pao')).toEqual([1, 0, 0, 0]);
     expect(change('hibiscus')).toEqual([1, 1, 0, 0]);
-    expect(change('crab')).toEqual([0, 0, -1, -1]);
+    expect(change('crab')).toEqual([-1, 0, 0, 0]);
     expect(change('jelly')).toEqual([-1, 0, 0, 0]);
+  });
+});
+
+describe('a crab or a jellyfish', () => {
+  it('is gone round by those the game plays, who do go for the good things', () => {
+    const taken = { good: 0, bad: 0 };
+    for (let seed = 1; seed <= 8; seed++) {
+      const m = new Match({ people, seed, auto: true });
+      while (m.phase !== 'over') {
+        m.step(DT);
+        for (const e of m.take()) if (e.what === 'take') taken[BAD.has(e.power!) ? 'bad' : 'good']++;
+      }
+    }
+    // Two of the six are bad: with no care for what they are it would be half as many.
+    expect(taken.good).toBeGreaterThan(20);
+    expect(taken.bad).toBeLessThan(taken.good * 0.25);
   });
 });
 

@@ -213,8 +213,10 @@ export const POWER = {
   loaded: 25,
   pao: { who: 'taker', seconds: 10, stats: { pace: 5 } },
   hibiscus: { who: 'side', seconds: 10, stats: { shot: 2, touch: 3, steal: 3, guard: 2 } },
-  crab: { who: 'others', seconds: 8, stats: { pace: -5, steal: -2 } },
+  crab: { who: 'taker', seconds: 8, stats: { pace: -5, steal: -2 } },
   jelly: { who: 'taker', seconds: 6, stats: { pace: -6, touch: -3 } },
+  /** The others go round a crab or a jellyfish this near in their way, and leave this much room. */
+  shun: { ahead: 48, room: 24 },
   /** The meteor is this much faster, keeps this much of its speed through a man, and burns for this long. */
   meteor: { pace: 1.35, through: 0.85, lasts: 2.2, down: 0.6 },
   /** Whoever stops the frozen ball is ice for this long. */
@@ -240,8 +242,8 @@ export const SAND = {
 /** The light around the things on the sand. */
 export const GLOW = { /** Sparkles a second. */ sparkles: 9, rays: 8, /** Seconds the banner stays when somebody picks one up. */ banner: 2 } as const;
 
-/** The mark on whoever has the ball: the ring at his feet, the seconds it takes to close in on him, and the halo round the ball. */
-export const HOLDER = { wide: 36, high: 14, close: 0.22, halo: 7.5, /** The middle of the ball, over the sand. */ ball: 5 } as const;
+/** The mark on whoever has the ball: the ring at his feet, and the seconds it takes to close in on him. */
+export const HOLDER = { wide: 36, high: 14, close: 0.22 } as const;
 
 /** The title: he takes the ball up and down the pitch behind the menu. */
 export const STROLL = { /** Where he turns back, from each goal line. */ turn: 135, /** Rows he stays between, under the menu and out of the water. */ from: 172, to: 192, /** How far ahead of him the view looks, which keeps his face clear of the menu, and how fast it catches up. */ ahead: 122, swing: 2.5, ease: 2.2 } as const;

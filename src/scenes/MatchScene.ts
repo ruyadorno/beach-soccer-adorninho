@@ -6,6 +6,7 @@ import { BATUCADA } from '../audio/songs';
 import { VIEW } from '../config';
 import { speedOf } from '../game/ball';
 import { Match, type MatchEvent } from '../game/match';
+import { BAD } from '../game/powers';
 import { type Instant, type Referee, Replay, Tape } from '../game/replay';
 import { clamp } from '../game/rng';
 import { seaEdge } from '../game/sea';
@@ -304,7 +305,7 @@ export class MatchScene extends Phaser.Scene {
         if (seen) sound('drop');
         break;
       case 'take': {
-        const bad = (e.by!.side === 1) !== (e.power === 'jelly');
+        const bad = (e.by!.side === 1) !== BAD.has(e.power!);
         sound(bad ? 'sting' : 'power');
         this.things.taken(e.power!, e.by!);
         this.banner.show(e.power!, e.by!);
@@ -403,7 +404,7 @@ export class MatchScene extends Phaser.Scene {
     const shot = this.shown.charged;
     const skin = shot ? `ball-${shot}` : 'ball';
     if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
-    this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
+    this.ball.setFrame(((Math.round((b.spin * 4) / Math.PI) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
     if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t, this.shown.owner !== undefined);
     this.sand.update(flow, cam);
     this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');

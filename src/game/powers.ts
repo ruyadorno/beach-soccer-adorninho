@@ -2,9 +2,11 @@ import { PITCH, POWER } from '../tuning';
 import type { Man, Stats } from './man';
 import type { Rng } from './rng';
 
-/** What turns up on the sand. Four are good for whoever gets there first, one is a nuisance to the others, and one is best left alone. */
+/** What turns up on the sand. Four are good for whoever gets there first, and two are best left alone. */
 export const POWERS = ['pao', 'gold', 'ice', 'hibiscus', 'crab', 'jelly'] as const;
 export type Power = (typeof POWERS)[number];
+/** These only do harm to whoever touches them. */
+export const BAD: ReadonlySet<Power> = new Set<Power>(['crab', 'jelly']);
 
 /** A ball struck with a power in it. */
 export type Shot = 'meteor' | 'frost';
@@ -58,7 +60,16 @@ export class Powers {
 
   /** Something worth going out of one's way for. */
   near(m: Man, within: number): Thing | undefined {
-    return this.things.find((t) => t.kind !== 'jelly' && Math.hypot(t.x - m.x, t.y - m.y) < within);
+    return this.things.find((t) => !BAD.has(t.kind) && Math.hypot(t.x - m.x, t.y - m.y) < within);
+  }
+
+  /** The first bad thing in the way of somebody who goes in the direction (ux, uy). */
+  inTheWay(m: Man, ux: number, uy: number): Thing | undefined {
+    return this.things.find((t) => {
+      const [dx, dy] = [t.x - m.x, t.y - m.y];
+      const along = dx * ux + dy * uy;
+      return BAD.has(t.kind) && along > 0 && along < POWER.shun.ahead && Math.abs(dy * ux - dx * uy) < POWER.shun.room;
+    });
   }
 
   /** Near the play, but not under anybody's feet. All six come round before one comes back. */
@@ -83,12 +94,12 @@ export class Powers {
 }
 
 /** Who feels a power that changes stats, and which ones by how much. */
-export function gift(kind: Exclude<Power, 'gold' | 'ice'>): { who: 'taker' | 'side' | 'others'; stats: Array<[keyof Stats, number]> } {
+export function gift(kind: Exclude<Power, 'gold' | 'ice'>): { who: 'taker' | 'side'; stats: Array<[keyof Stats, number]> } {
   const { who, stats } = POWER[kind];
   return { who, stats: Object.entries(stats) as Array<[keyof Stats, number]> };
 }
 
-/** Whoever picks it up feels it, or his side does, or the others do. */
+/** Whoever picks it up feels it, or his whole side does. */
 export function use(kind: Power, by: Man, men: readonly Man[]): void {
   if (kind === 'gold' || kind === 'ice') {
     by.loaded = { shot: kind === 'gold' ? 'meteor' : 'frost', left: POWER.loaded };
@@ -96,7 +107,7 @@ export function use(kind: Power, by: Man, men: readonly Man[]): void {
   }
   const { seconds, stats, who } = POWER[kind];
   for (const m of men) {
-    if (who === 'taker' ? m !== by : who === 'side' ? m.side !== by.side : m.side === by.side) continue;
+    if (who === 'taker' ? m !== by : m.side !== by.side) continue;
     m.boosts = m.boosts.filter((b) => b.kind !== kind);
     m.boosts.push({ kind, left: seconds, stats });
   }

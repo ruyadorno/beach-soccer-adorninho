@@ -280,17 +280,44 @@ def sky(out, cam, t, mood='noon'):
     out.alpha_composite(pixels(P, colors=24), (0, 0))
 
 
+# The twelve black patches of the classic ball: the corners of an icosahedron.
+_G = (1 + 5 ** 0.5) / 2
+PATCHES = [[c / math.hypot(1, _G) for c in v] for a in (-1, 1) for b in (-_G, _G) for v in ((0, a, b), (a, b, 0), (b, 0, a))]
+
+
 def ball(k=0, big=False):
+    """The classic ball, white with black patches: a real one, turned an eighth further in each of its eight pictures."""
     key = ('ball', k % 8)
     if key not in _c:
-        P = Painter(12, 12)
-        P.gell((1.2, 1.2, 10.8, 10.8), [(0, C('#ffffff')), (0.6, C('#fff2d0')), (1, C('#d0a878'))])
-        a0 = k % 8 * math.pi / 4
-        for i in range(3):
-            a = a0 + i * 2 * math.pi / 3
-            x, y = 6 + 3.1 * math.cos(a), 6 + 3.1 * math.sin(a)
-            P.ell((x - 1.7, y - 1.7, x + 1.7, y + 1.7), C(('#e8303c', '#1f7ae4', '#16a05e')[i]))
-        _c[key] = pop(pixels(P, colors=10), ink=(40, 22, 44))
+        r, sub = 4.9, 7
+        # It rolls to the right, seen from a little above, and starts off the axis so that no two pictures are alike.
+        tip, turn = math.radians(32), k % 8 * math.pi / 4
+        ax, ay, az = 0.0, -math.sin(tip), math.cos(tip)
+        c, s = math.cos(turn), math.sin(turn)
+        spots = []
+        for x, y, z in PATCHES:
+            y, z = y * math.cos(0.5) - z * math.sin(0.5), y * math.sin(0.5) + z * math.cos(0.5)
+            x, z = x * math.cos(0.3) + z * math.sin(0.3), z * math.cos(0.3) - x * math.sin(0.3)
+            d = (ax * x + ay * y + az * z) * (1 - c)
+            spots.append((x * c + (ay * z - az * y) * s + ax * d, y * c + (az * x - ax * z) * s + ay * d, z * c + (ax * y - ay * x) * s + az * d))
+        im = Image.new('RGBA', (12, 12), (0, 0, 0, 0))
+        for py in range(12):
+            for px in range(12):
+                seen = black = 0
+                for i in range(sub * sub):
+                    x, y = (px + (i % sub + 0.5) / sub - 6) / r, (py + (i // sub + 0.5) / sub - 6) / r
+                    if x * x + y * y > 1:
+                        continue
+                    seen += 1
+                    z = math.sqrt(1 - x * x - y * y)
+                    black += max(x * a + y * b + z * d for a, b, d in spots) > 0.947
+                if seen < sub * sub * 0.5:
+                    continue
+                dark = (px + 0.5 - 6 + (py + 0.5 - 6) * 1.6) / r
+                white = (255, 255, 255) if dark < 0.55 else (226, 226, 236) if dark < 1.1 else (188, 188, 206)
+                share = black / seen
+                im.putpixel((px, py), (*((34, 30, 44) if share > 0.55 else (128, 126, 142) if share > 0.3 else white), 255))
+        _c[key] = pop(im, ink=(40, 22, 44))
     return _c[key]
 
 
