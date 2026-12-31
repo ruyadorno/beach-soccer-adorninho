@@ -57,7 +57,7 @@ A cup is kept between matches, so it can be left and taken up again. It lives in
 
 ### On the home screen
 
-The game is a web app that can be installed and then plays with no network. The menu under the picture has an INSTALL button where the browser allows it, and says how it is done by hand on an iPhone. It needs an address of its own over https: inside another page the button is not there. `vite.config.ts` writes `dist/sw.js` with the list of everything in the build. The shared links and the page's own address are `GAME_URL` in `src/config.ts` and in `index.html`: change both when the game gets its address.
+The game is a web app that can be installed and then plays with no network. The menu under the picture has an INSTALL button where the browser allows it, and says how it is done by hand on an iPhone. It needs an address of its own over https: inside another page the button is not there. `vite.config.ts` writes `dist/sw.js` with the list of everything in the build. The shared links and the page's own address are `GAME_URL` in `src/config.ts` and in `index.html`.
 
 ## How it is built
 
@@ -73,6 +73,8 @@ Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine
 `?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho, `&seconds=20` shortens the periods, `&seed=3` repeats a match and `&scene=Album` opens a screen. `?board=led` picks the board under the stand (`BOARDS` in `src/game/squads.ts`); otherwise each match has the next of the seven.
 
 Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
+
+Every push runs those four. The game goes live at [ruyadorno.com/beach-soccer-adorninho](https://ruyadorno.com/beach-soccer-adorninho/), on GitHub Pages, from a push to `main`, or from any branch by running "Build, test and deploy" by hand in the Actions tab. A push to another branch changes nothing there.
 
 ## Drawing the mockups
 
