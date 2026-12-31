@@ -27,8 +27,8 @@ export interface Instant {
   t: number;
   men: readonly Seen[];
   ball: Readonly<Ball>;
-  /** Somebody has it at his feet. */
-  owned: boolean;
+  /** Who has it at his feet, as a place in `men`. */
+  owner?: number;
   charged?: Shot;
   things: readonly Thing[];
   /** Where the referee was, which the match knows nothing about. */
@@ -56,7 +56,7 @@ export class Tape {
   instants: Instant[] = [];
 
   record(m: Match, ref: Referee, events: readonly MatchEvent[] = []): Instant {
-    const now: Instant = { t: m.t, men: m.men.map(see), ball: { ...m.ball }, owned: m.owner !== undefined, charged: m.charged?.shot, things: m.powers.things.map((t) => ({ ...t })), ref: { ...ref }, events };
+    const now: Instant = { t: m.t, men: m.men.map(see), ball: { ...m.ball }, owner: m.owner && m.men.indexOf(m.owner), charged: m.charged?.shot, things: m.powers.things.map((t) => ({ ...t })), ref: { ...ref }, events };
     this.instants.push(now);
     // Now and then, and not at every step, what is too old is dropped.
     if (now.t - this.instants[0]!.t > REPLAY.keep + 2) this.instants = this.since(now.t - REPLAY.keep);

@@ -22,6 +22,7 @@ import { hud } from '../ui/hud';
 import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
 import { Figure, type Sheets } from '../views/people';
+import { Holder } from '../views/holder';
 import { Sandstorm } from '../views/sandstorm';
 import { Banner } from '../views/banner';
 import { Things } from '../views/things';
@@ -61,7 +62,7 @@ export class MatchScene extends Phaser.Scene {
   private sand!: Sandstorm;
   private things!: Things;
   private banner!: Banner;
-  private marker!: Phaser.GameObjects.Image;
+  private holder!: Holder;
   private lines!: Phaser.GameObjects.Graphics;
   /** What the ball drags behind it, under the ball itself. */
   private wake!: Phaser.GameObjects.Graphics;
@@ -101,7 +102,7 @@ export class MatchScene extends Phaser.Scene {
     this.sand = new Sandstorm(this);
     this.things = new Things(this);
     this.banner = new Banner(this);
-    this.marker = this.add.image(0, 0, 'marker').setOrigin(0.5, 1).setDepth(DEPTH.over);
+    this.holder = new Holder(this);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
     this.wake = this.add.graphics();
     this.tape.clear();
@@ -254,9 +255,9 @@ export class MatchScene extends Phaser.Scene {
       case 'land':
         if (wet) {
           if (e.hard > 60) this.sand.splash(e.x, e.y);
-        } else if (!m.owned || e.hard > 60) {
+        } else if (m.owner === undefined || e.hard > 60) {
           this.sand.land(e.x, e.y, e.hard);
-          if (e.hard > 40 && !m.owned && seen) sound('land');
+          if (e.hard > 40 && m.owner === undefined && seen) sound('land');
         }
         break;
       case 'board':
@@ -403,15 +404,15 @@ export class MatchScene extends Phaser.Scene {
     const skin = shot ? `ball-${shot}` : 'ball';
     if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
     this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
-    if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t, this.shown.owned);
+    if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t, this.shown.owner !== undefined);
     this.sand.update(flow, cam);
     this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');
     this.things.update(flow, t, cam, this.shown.things, men);
     powerBar(this.bar.clear(), 3, 21, 108, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);
-    const top = hero.y - hero.z - 54 + Math.round(Math.sin(t * 6));
-    this.marker.setPosition(hx, top + 5).setVisible(live && m.phase !== 'over' && !hero.held);
+    if (m.phase === 'over') this.holder.hide();
+    else this.holder.update(dt, cam, this.shown);
 
     const g = this.lines.clear();
     this.streak(this.wake.clear().setDepth(DEPTH.play + b.y + 0.5), flow, cam);
@@ -446,8 +447,8 @@ export class MatchScene extends Phaser.Scene {
     const trail: Array<Instant['ball']> = [];
     const last = this.replay ? this.replay.index : tape.length - 1;
     for (let i = last; i >= 0 && trail.length < (charged ? 14 : 9); i -= 2) {
-      const { ball: b, owned, charged: then } = tape[i]!;
-      if (owned || b.net || speedOf(b) < 105 || then !== charged) break;
+      const { ball: b, owner, charged: then } = tape[i]!;
+      if (owner !== undefined || b.net || speedOf(b) < 105 || then !== charged) break;
       trail.unshift(b);
     }
     trail.forEach((p, i) => {

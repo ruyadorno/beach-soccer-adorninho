@@ -37,6 +37,20 @@ describe('the tape', () => {
   });
 });
 
+describe('who has the ball', () => {
+  it('is on the tape as a place in the team, and a loose ball is nobody\'s', () => {
+    const m = new Match({ people, seed: 2, alone: true });
+    while (m.phase !== 'play') m.step(DT);
+    const tape = new Tape();
+    m.men.forEach((man, i) => {
+      m.owner = man;
+      expect(tape.record(m, REF).owner).toBe(i);
+    });
+    m.owner = undefined;
+    expect(tape.record(m, REF).owner).toBeUndefined();
+  });
+});
+
 describe('a replay', () => {
   const clip = (): Replay => {
     const { m, tape } = taped(8);

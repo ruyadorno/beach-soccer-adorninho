@@ -28,6 +28,8 @@ On a keyboard the arrows run in eight directions (twice, or with Shift, to sprin
 
 Only a foot moves the ball. He touches it at every step, takes it round a corner with the inside of his foot, rolls it back under his sole to turn round, and puts his foot on it when he stops. A ball out of reach of his feet cannot be kicked or steered: he has to run to it first.
 
+Whoever has the ball has a ring at his feet, an arrow over his head and a halo on the ball: yellow is Adorninho, white his teammate and red a rival. A loose ball has none.
+
 A pass pressed while a teammate has the ball asks for it, and a shot tells them to have a go. A kick pressed just before a high ball arrives is struck in the air.
 
 Things drop on the sand every 10 to 15 seconds, and whoever runs over one has it, rivals too. A banner says what it is and which stats it changes:

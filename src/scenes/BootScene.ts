@@ -22,7 +22,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('things', 'sprites/things.png', { frameWidth: 26, frameHeight: 26 });
     this.load.spritesheet('thing-icons', 'sprites/thing-icons.png', { frameWidth: 14, frameHeight: 14 });
     for (const k of ['meteor', 'frost']) this.load.spritesheet(`ball-${k}`, `sprites/ball-${k}.png`, { frameWidth: 14, frameHeight: 14 });
-    for (const k of ['marker', 'shadow-26', 'shadow-11']) this.load.image(k, `sprites/${k}.png`);
+    for (const k of ['shadow-26', 'shadow-11']) this.load.image(k, `sprites/${k}.png`);
     for (const c of [VULTURES, PORKS]) {
       this.load.image(`crest-${c.id}`, `sprites/crest-${c.id}.png`);
       this.load.image(`crest-big-${c.id}`, `sprites/crest-big-${c.id}.png`);

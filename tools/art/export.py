@@ -133,10 +133,6 @@ def export_bits():
             A.flag(one, 2, 22, col, {-1: -0.31, 0: 0.0, 1: 0.31}[w])
             fl.paste(one, (16 * (c * 3 + i), 0))
     save(fl, 'sprites', 'flags.png')
-    mark = Image.new('RGBA', (11, 8))
-    d = ImageDraw.Draw(mark)
-    d.polygon([(0, 0), (10, 0), (5, 6)], fill=INK), d.polygon([(2, 1), (8, 1), (5, 4)], fill=YEL)
-    save(mark, 'sprites', 'marker.png')
     for w in (26, 11):
         sh = Image.new('RGBA', (w + 2, max(5, int(w * 0.32) + 3)))
         A.shadow(sh, sh.width / 2, sh.height / 2, w, 255)
