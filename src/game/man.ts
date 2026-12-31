@@ -57,6 +57,8 @@ export class Man {
   order: Order = STILL;
   /** Seconds before he may take the ball, and before he may try for it. */
   leave = 0;
+  /** The side he keeps the ball on when he goes away from us. */
+  foot: 1 | -1 = 1;
   wait = 0;
   /** What he picked up and still feels, the special ball he has yet to strike, and seconds left as ice. */
   boosts: Boost[] = [];
@@ -152,16 +154,19 @@ export class Man {
     this.x = clamp(this.x + this.vx * dt, -PITCH.margin + 12, PITCH.length + PITCH.margin - 12);
     this.y = clamp(this.y + this.vy * dt, PITCH.top, PITCH.bottom);
 
+    if (Math.abs(this.vx) > 12) this.foot = this.vx > 0 ? 1 : -1;
+
     // He turns on his axis toward where he is going, or toward the ball when he stands.
     let to: number | undefined;
     if (!this.held && this.speed > 5) to = (Math.atan2(this.vy * 1.25, this.vx) * 180) / Math.PI;
     else if (!this.acting && look) to = (Math.atan2((look.y - this.y) * 1.25, look.x - this.x) * 180) / Math.PI;
     if (to !== undefined) this.turnTo(to, dt);
 
+    const fast = this.speed > ((PACE.jog + PACE.sprint) / 2) * this.legs;
     if (this.acting) this.move = this.acting.move;
-    else if (this.speed < 5) this.move = this.order.shield ? 'mark' : 'idle';
-    else if (this.speed > (PACE.jog + PACE.sprint) / 2 * this.legs) this.move = 'sprint';
-    else this.move = withBall ? 'carry' : 'run';
+    else if (this.speed < 5) this.move = withBall ? 'hold' : this.order.shield ? 'mark' : 'idle';
+    else if (withBall) this.move = fast ? 'dash' : 'carry';
+    else this.move = fast ? 'sprint' : 'run';
   }
 
   private turnTo(to: number, dt: number): void {

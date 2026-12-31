@@ -35,9 +35,9 @@ export class Sandstorm {
     this.ground = scene.add.graphics().setDepth(DEPTH.marks);
   }
 
-  puff(x: number, y: number, n: number, along = 0): void {
+  puff(x: number, y: number, n: number, along = 0, cloud = true): void {
     this.throwUp(x, y, n, GRAINS, 1, along, true);
-    this.cloud(x, y, 3 + n * 0.35);
+    if (cloud) this.cloud(x, y, 3 + n * 0.35);
   }
 
   /** The ball comes down: the harder, the more sand. */
@@ -48,14 +48,14 @@ export class Sandstorm {
   }
 
   /** Whatever goes along the sand without leaving it: a ball that rolls, somebody who slides. */
-  drag(dt: number, ball: Readonly<Ball>, men: readonly Seen[], t: number): void {
+  drag(dt: number, ball: Readonly<Ball>, men: readonly Seen[], t: number, dribbled: boolean): void {
     const spray = (x: number, y: number, v: number, rate: number): void => {
       if (y > seaEdge(x, t) - 4) return;
       this.owed += rate * dt;
       for (; this.owed >= 1; this.owed--) this.throwUp(x, y, 1, [GRAINS[Math.floor(Math.random() * GRAINS.length)]!], 1, v * 0.35, true);
     };
     const v = Math.hypot(ball.vx, ball.vy);
-    if (ball.z <= 0 && !ball.net && v > SAND.still) spray(ball.x, ball.y, ball.vx, SAND.roll * Math.min(1, v / 120));
+    if (!dribbled && ball.z <= 0 && !ball.net && v > SAND.still) spray(ball.x, ball.y, ball.vx, SAND.roll * Math.min(1, v / 120));
     for (const m of men) {
       const down = m.move === 'tackle' || m.move === 'fall' || m.move === 'save';
       if (!down || m.z > 0 || m.speed < SAND.still) continue;

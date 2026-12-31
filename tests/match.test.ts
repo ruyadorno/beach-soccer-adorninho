@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Order, STILL } from '../src/game/man';
 import { Match, type MatchEvent } from '../src/game/match';
 import { ADORNINHO, BIA, BOARDS, JAMANTA, TRANCA, boardFor } from '../src/game/squads';
-import { MATCH, PITCH } from '../src/tuning';
+import { CARRY, MATCH, PITCH } from '../src/tuning';
 
 const DT = 1 / 60;
 const people = [ADORNINHO, TRANCA, BIA, JAMANTA] as const;
@@ -42,7 +42,7 @@ describe('running with the ball', () => {
       });
       expect(m.owner).toBe(m.hero);
       expect(gapMost).toBeGreaterThan(14);
-      expect(gapMost).toBeLessThan(40);
+      expect(gapMost).toBeLessThan(20);
     }
   });
 
@@ -54,6 +54,66 @@ describe('running with the ball', () => {
       until(m, 0.9, { ...STILL, mx, my }, () => clearOff(m));
       expect(m.owner, `${mx},${my}`).toBe(m.hero);
     }
+  });
+});
+
+describe('the ball at his feet', () => {
+  const near = (m: Match): number => Math.hypot(m.ball.x - m.hero.x, m.ball.y - m.hero.y);
+  /** Runs with it as `way` says, and notes how far it gets and whatever moved it. */
+  const dribble = (way: (t: number) => Partial<Order>, seconds = 8): { most: number; kept: boolean; far: number; touches: number } => {
+    const m = new Match({ people, seed: 3, alone: true });
+    while (m.phase !== 'play') m.step(DT);
+    m.take();
+    const seen = { most: 0, kept: true, far: 0, touches: 0 };
+    for (let t = 0; t < seconds; t += 1 / 120) {
+      const before = near(m);
+      const footOn = m.turning;
+      const [vx, vy] = [m.ball.vx, m.ball.vy];
+      m.step(1 / 120, { ...STILL, ...way(t) });
+      const touched = m.take().some((e) => e.what === 'touch');
+      if (touched) {
+        seen.touches++;
+        seen.far = Math.max(seen.far, before);
+      } else if (footOn) {
+        // The foot stays on it all the way round.
+        expect(before).toBeLessThan(CARRY.reach + 1);
+      } else expect(Math.hypot(m.ball.vx, m.ball.vy)).toBeLessThanOrEqual(Math.hypot(vx, vy) + 6);
+      seen.most = Math.max(seen.most, near(m));
+      seen.kept &&= m.owner === m.hero;
+    }
+    return seen;
+  };
+  it('stays there through sharp turns and stops, at a jog and at a sprint', () => {
+    for (const sprint of [false, true]) {
+      for (const way of [
+        (t: number) => ({ mx: Math.floor(t / 1.1) % 2 ? -1 : 1, sprint }),
+        (t: number) => ({ mx: [1, 0, -1, 0][Math.floor(t / 0.8) % 4]!, my: [0, 1, 0, -1][Math.floor(t / 0.8) % 4]!, sprint }),
+        (t: number) => ({ mx: Math.floor(t / 0.7) % 2 ? 0 : Math.floor(t / 2.8) % 2 ? -1 : 1, sprint }),
+        ...[3, 3.4, 4, 5, 6.5].map((w) => (t: number) => ({ mx: Math.cos(t * w), my: Math.sin(t * w), sprint })),
+      ]) {
+        const d = dribble(way);
+        expect(d.kept).toBe(true);
+        expect(d.most).toBeLessThan(26);
+        expect(d.touches).toBeGreaterThan(12);
+      }
+    }
+  });
+  it('is moved by nothing but a foot that gets to it', () => {
+    expect(dribble((t) => ({ mx: Math.floor(t / 1.1) % 2 ? -1 : 1 })).far).toBeLessThan(CARRY.reach + 1);
+    const m = alone();
+    m.owner = m.hero;
+    Object.assign(m.ball, { x: m.hero.x + CARRY.reach + 5, y: m.hero.y, z: 0, vx: 0, vy: 0, vz: 0 });
+    m.step(DT, { ...STILL, act: { do: 'shoot', power: 0.8, tilt: 0 } });
+    m.step(DT, { ...STILL, mx: -1 });
+    expect([m.ball.vx, m.ball.vy]).toEqual([0, 0]);
+  });
+  it('lies still under his foot when he stands', () => {
+    const m = alone();
+    until(m, 1, { ...STILL, mx: 1, sprint: true }, () => clearOff(m));
+    until(m, 0.7, STILL, () => clearOff(m));
+    expect(near(m)).toBeLessThan(CARRY.rest + 5);
+    expect(Math.hypot(m.ball.vx, m.ball.vy)).toBeLessThan(1);
+    expect(m.hero.move).toBe('hold');
   });
 });
 

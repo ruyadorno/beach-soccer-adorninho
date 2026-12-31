@@ -49,21 +49,38 @@ export const PACE = {
   /** Each point of PACE over or under 4 changes a man's speed by this share. */
   perPoint: 0.045,
   /** How fast he reaches the speed he wants, per second. Sand is slow. */
-  grip: 7.5,
+  grip: 9,
   /** Degrees a second he turns on the spot. */
-  turn: 620,
+  turn: 760,
 } as const;
 
 export const CARRY = {
-  /** How far ahead of him the ball is when his foot meets it. */
-  lead: 12,
-  hop: 72,
-  scoop: 118,
-  /** One whole stride, the same foot again. */
-  stride: { jog: 0.68, sprint: 0.52 },
+  /** How far ahead of him the ball is when his toe meets it, and under his sole when he stands. */
+  lead: 14,
+  rest: 11,
+  /** Going away from us his body would hide it, so he keeps it by the side of his foot: this far ahead, and this far to the side. */
+  away: { lead: 9, side: 9 },
+  /** Coming toward us it is seen whole, right at his toes: this share of the lead. */
+  toward: 0.72,
+  /** No foot of his gets to a ball further off than this. He has to catch it up. */
+  reach: 22,
+  /** Toward us and away from us the ground is seen from above, and everything on it is this much shorter. */
+  flat: 0.7,
+  /** How hard a touch lifts it: it skips over the sand, and does not bounce. */
+  hop: 38,
+  /** He touches it at every step, with one foot and then the other. No two touches are nearer than `least`. */
+  least: 0.1,
+  /** A change of way sharper than `bend` (degrees) is a touch of its own: a cut with the inside of the foot, and past `back` the sole rolls it back under him. */
+  bend: 20,
+  cut: 50,
+  back: 115,
+  /** How long his foot stays on it to bring it round to the side he turns to. */
+  round: { bend: 0.1, cut: 0.2, drag: 0.27 },
+  /** Trapping a ball or stopping with it: how long until it lies still under his foot. */
+  settle: 0.16,
   /** The ball is his within this distance, and lost beyond `lose`. */
   take: 13,
-  lose: 40,
+  lose: 30,
   /** A foot reaches a ball up to this high, a chest up to this high. */
   foot: 16,
   chest: 40,
@@ -77,8 +94,9 @@ export const CARRY = {
 export const KICK = {
   /** The leg takes this long to reach the ball. */
   swing: 0.1,
-  /** How far away the ball may be when it does. */
-  reach: 25,
+  /** How far away the ball may be when it does: on the sand, and in the air, where a whole leg goes out to it. */
+  reach: 20,
+  far: 25,
   /** From nothing to full power. */
   charge: 0.6,
   /** Speed of a shot, tapped and held. */
@@ -125,7 +143,7 @@ export const PASS = {
 } as const;
 
 export const STEAL = {
-  poke: { reach: 24, at: 0.09, wait: 0.35 },
+  poke: { /** From the end of a short lunge. */ reach: 23, lunge: 55, at: 0.09, wait: 0.35 },
   slide: { reach: 15, speed: 150, from: 0.06, until: 0.34, wait: 0.5 },
   /** Each point of STEAL over or under 4 adds this to the reach. */
   perPoint: 1.6,
@@ -164,17 +182,17 @@ export const MATCH = {
 
 export const RIVALS = {
   /** How often one looks up and thinks again. */
-  think: 0.2,
+  think: 0.24,
   /** Seconds between tries for the ball. */
-  tries: [1.3, 2.6],
+  tries: [1.6, 3],
   slide: 0.05,
   shootFrom: 125,
   /** How far off they go to fetch something good. */
   fetch: 80,
   /** How far their shots stray, next to Adorninho's side. */
-  stray: 1.3,
+  stray: 1.8,
   /** A rival runs this share of what the legs would allow. */
-  effort: 0.95,
+  effort: 0.9,
 } as const;
 
 /** What turns up on the sand. The stats are added to a person's own while it lasts. */

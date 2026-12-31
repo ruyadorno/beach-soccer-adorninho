@@ -2,6 +2,7 @@ import { BALL, BAR, CARRY, GOAL, KICK, MATCH, PACE, PASS, PITCH, POWER, RIVALS, 
 import { type Ball, newBall, speedOf, stepBall, travel } from './ball';
 import { Brain } from './brain';
 import { type Act, Man, type Order, type Person, STILL } from './man';
+import { MOVES, TOE } from './moves';
 import { type Power, Powers, type Shot } from './powers';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
 
@@ -35,6 +36,13 @@ const SWING: Readonly<Record<KickKind, { wait: number; from: number }>> = {
 const TOO_HIGH = 64;
 /** Where the others are when he is alone: too far to matter. */
 const NOWHERE = -5000;
+/** Where his foot has the ball, next to him, when he faces (ux, uy): the ground is foreshortened toward us and away. */
+function toe(o: Man, ux: number, uy: number, lead: number): [number, number] {
+  const away = clamp((-uy - 0.72) / 0.2, 0, 1);
+  const near = clamp((uy - 0.6) / 0.4, 0, 1);
+  const far = lerp(lead, CARRY.away.lead, away) * lerp(1, CARRY.toward, near);
+  return [ux * far + o.foot * CARRY.away.side * away, uy * far * CARRY.flat];
+}
 /** How close two people can stand. */
 const APART = 17;
 
@@ -91,6 +99,8 @@ export class Match {
   private trying = new Map<Man, { act: 'poke' | 'slide'; at: number; done: boolean; dx: number; dy: number }>();
   private phaseT = 0;
   private touches = 0;
+  /** A turn: his foot is on the ball and takes it round to where he will face. */
+  private round?: { ux: number; uy: number; left: number };
   private heading: [number, number] = [0, 0];
   private toKick: 0 | 1 = 0;
   private hurt?: Man;
@@ -284,6 +294,11 @@ export class Match {
       if (this.alone && i > 0) return;
       m.order = i === 0 && !this.auto ? order : this.brains[i]!.think(dt);
       const act = m.order.act;
+      // It is still his, but it has rolled off a little: he steps after it.
+      if (this.owner === m && m.order.mx === 0 && m.order.my === 0 && !m.held && !this.atFeet(m)) {
+        const d = Math.max(1, this.toBall(m));
+        m.order = { ...m.order, mx: ((this.ball.x - m.x) / d) * 0.8, my: ((this.ball.y - m.y) / d) * 0.8, shield: false };
+      }
       // Under a ball he has flicked up he keeps his feet where they are.
       if (this.lifting?.by === m) m.order = { ...STILL, bend: m.order.bend };
       if (!act || m.held) return;
@@ -317,12 +332,13 @@ export class Match {
       if (this.owner.side === m.side) this.asked = { act: act.do, at: this.t };
       return;
     }
-    if (this.owner === m || this.canStrike(m, 0)) this.begin(m, act);
+    if (this.canStrike(m, 0)) this.begin(m, act);
     else this.early = { by: m, act, until: this.t + KICK.early };
   }
 
+  /** On the sand only a ball at his feet can be kicked. In the air a leg goes out to it. */
   private canStrike(m: Man, slack: number): boolean {
-    return this.toBall(m) < KICK.reach - slack && this.ball.z < TOO_HIGH && !this.ball.net;
+    return this.toBall(m) < (this.ball.z > KICK.volley ? KICK.far : KICK.reach) - slack && this.ball.z < TOO_HIGH && !this.ball.net;
   }
 
   /** A press that came before the ball did: he strikes it as it reaches him. */
@@ -330,7 +346,7 @@ export class Match {
     const e = this.early;
     if (!e) return;
     if (this.t > e.until || e.by.held || (this.owner && this.owner !== e.by)) this.early = undefined;
-    else if (this.owner === e.by || this.canStrike(e.by, 7)) {
+    else if (this.canStrike(e.by, this.owner === e.by ? 0 : 5)) {
       this.early = undefined;
       this.begin(e.by, e.act);
     }
@@ -389,7 +405,7 @@ export class Match {
     if (s.in > 0) return;
     this.swinging = undefined;
     const theirs = this.owner && this.owner !== s.by;
-    if (!theirs && !this.ball.net && this.toBall(s.by) < KICK.reach + 8) this.strike(s.by, s.act, s.kind);
+    if (!theirs && !this.ball.net && this.toBall(s.by) < KICK.far + 3) this.strike(s.by, s.act, s.kind);
   }
 
   private strike(m: Man, act: Kick, kind: KickKind): void {
@@ -456,6 +472,8 @@ export class Match {
     this.trying.set(m, { act, at: 0, done: false, dx, dy });
     if (act === 'poke') {
       m.play('poke');
+      m.vx += dx * STEAL.poke.lunge;
+      m.vy += dy * STEAL.poke.lunge * 0.7;
       m.wait = STEAL.poke.wait;
     } else {
       m.play('tackle', 0.24);
@@ -576,7 +594,7 @@ export class Match {
     this.phaseT = 1;
     this.touches = 0;
     this.heading = [0, 0];
-    this.lifting = this.charged = undefined;
+    this.lifting = this.charged = this.round = undefined;
     this.early = this.early?.by === m ? this.early : undefined;
   }
 
@@ -592,8 +610,10 @@ export class Match {
   }
 
   /**
-   * With the ball: it rolls and hops as the sand says, and he touches it on each time he catches
-   * it, just far enough ahead to meet it again a stride later. It is never pulled back to him.
+   * With the ball. Only a foot moves it: he touches it when his toe gets to it, a step at a time,
+   * just hard enough for the other foot to find it a step later. Between touches the sand has it.
+   * To turn he takes it with him, with the inside of his foot or rolling it back under his sole,
+   * and to stand he puts his foot on it. Out of reach of his feet he can only run after it.
    */
   private carry(o: Man, dt: number): void {
     const b = this.ball;
@@ -606,38 +626,109 @@ export class Match {
       this.owner = undefined;
       return;
     }
+    if (this.swinging?.by === o || !this.atFeet(o)) {
+      this.round = undefined;
+      return;
+    }
     const { mx, my, sprint } = o.order;
-    if ((mx === 0 && my === 0) || this.swinging?.by === o) return;
+    if (mx === 0 && my === 0) {
+      this.round = undefined;
+      return this.stand(o);
+    }
     const pace = (sprint ? PACE.sprint : PACE.jog) * o.legs;
     const long = Math.max(1, Math.hypot(mx, my));
     const wx = (mx / long) * pace;
     const wy = (my / long) * pace * (PACE.lane / PACE.jog);
     const v = Math.max(1, Math.hypot(wx, wy));
     const [ux, uy] = [wx / v, wy / v];
+    // Where the ball is off to, next to where he wants to go.
+    const [hx, hy] = this.heading;
+    const off = hx || hy ? (Math.acos(clamp(ux * hx + uy * hy, -1, 1)) * 180) / Math.PI : 0;
     const gap = (b.x - o.x) * ux + (b.y - o.y) * uy;
-    const wide = Math.abs((b.x - o.x) * uy - (b.y - o.y) * ux);
-    const cut = Math.abs(ux - this.heading[0]) + Math.abs(uy - this.heading[1]) > 0.25;
-    const meets = gap <= CARRY.lead + 0.5 && wide < 24 && this.phaseT > 0.2;
-    if (b.z >= 15 || !(meets || (cut && this.toBall(o) < 25))) return;
-    this.heading = [ux, uy];
-    const stride = sprint ? CARRY.stride.sprint : CARRY.stride.jog;
-    this.touches++;
-    const vz = this.touches % 3 === 0 ? CARRY.scoop : CARRY.hop;
-    const f = travel(vz, stride);
-    let nx = o.x + wx * stride + ux * CARRY.lead - b.x;
-    let ny = o.y + wy * stride + uy * CARRY.lead * 0.6 + 1 - b.y;
-    const along = nx * ux + ny * uy;
-    if (along < 8) {
-      nx += ux * (8 - along);
-      ny += uy * (8 - along);
+    const [tx, ty] = toe(o, ux, uy, CARRY.lead);
+    // From a stand the ball may lie on any side of him, and then the first touch is a turn as well.
+    const behind = gap < -2 && !this.round;
+    const turning = off > CARRY.bend || behind;
+    const meets = gap <= tx * ux + ty * uy + 1;
+    const move = off > CARRY.back || behind ? 'drag' : off > CARRY.cut ? 'cut' : undefined;
+    if (this.round && (!move || this.phaseT < CARRY.least)) {
+      // He goes on turning, and the foot on the ball goes with him.
+      if (!move) this.heading = [this.round.ux, this.round.uy] = [ux, uy];
+      return this.takeRound(o, dt);
     }
-    b.vx = nx / f;
-    b.vy = clamp(o.y + wy * stride, PITCH.top, PITCH.bottom) === o.y + wy * stride ? ny / f : 0;
-    b.vz = vz;
+    // A turn cannot wait for the next step: the ball he has just touched on would get away from him.
+    if (!turning && (this.phaseT < CARRY.least || !meets)) return;
+    const step = ((sprint ? MOVES.dash : MOVES.carry).ms * 4) / 1000;
+    if (turning) {
+      if (move) o.play(move);
+      this.round = { ux, uy, left: CARRY.round[move ?? 'bend'] };
+      this.heading = [ux, uy];
+      this.phaseT = 0;
+    } else this.touch(o, wx, wy, ux, uy, step, CARRY.lead);
+    this.touches++;
+    // The foot that meets it, on the frame where its toe is out.
+    o.clock = (TOE[this.touches % 2]! * (sprint ? MOVES.dash : MOVES.carry).ms) / 1000;
+    this.tell('touch', move ? 1 : 0.7);
+  }
+
+  /** His foot stays on the ball all the way round, so it goes where the foot does and at the foot's pace. */
+  private takeRound(o: Man, dt: number): void {
+    const r = this.round!;
+    const b = this.ball;
+    const [tx, ty] = toe(o, r.ux, r.uy, CARRY.lead);
+    const left = Math.max(r.left, dt);
+    b.vx = (o.x + o.vx * left + tx - b.x) / left;
+    b.vy = (o.y + o.vy * left + ty - b.y) / left;
+    b.vz = 0;
+    r.left -= dt;
+    if (r.left <= 0) this.round = undefined;
+  }
+
+  /** Whether a foot is on the ball right now, taking it round a turn. */
+  get turning(): boolean {
+    return !!this.round;
+  }
+
+  /** Whether a foot of his gets to the ball. */
+  private atFeet(o: Man): boolean {
+    return Math.hypot(this.ball.x - o.x, (this.ball.y - o.y) / CARRY.flat) < CARRY.reach && this.ball.z < CARRY.foot;
+  }
+
+  /** A foot sends the ball to where he will want it in `time` seconds: `lead` ahead of him on his way at (wx, wy). */
+  private touch(o: Man, wx: number, wy: number, ux: number, uy: number, time: number, lead: number): void {
+    const b = this.ball;
+    // He does not reach his speed at once, nor lose it.
+    const late = (1 - Math.exp(-PACE.grip * time)) / PACE.grip;
+    const [tx, ty] = toe(o, ux, uy, lead);
+    const x = clamp(o.x + wx * time + (o.vx - wx) * late, -PITCH.margin + 12, PITCH.length + PITCH.margin - 12) + tx;
+    const y = clamp(o.y + wy * time + (o.vy - wy) * late, PITCH.top, PITCH.bottom) + ty;
+    const hop = Math.max(0, CARRY.hop - b.z * 12);
+    const far = travel(hop, time);
+    b.vx = (x - b.x) / far;
+    b.vy = (y - b.y) / far;
+    b.vz = hop;
+    this.heading = [ux, uy];
     this.phaseT = 0;
-    // The frame his foot comes through on.
-    o.clock = (6 * (sprint ? 65 : 85)) / 1000;
-    this.tell('touch', vz / 100);
+  }
+
+  /** He stops, or has only just brought it down: his foot goes on it, and it lies still. */
+  private stand(o: Man): void {
+    const b = this.ball;
+    const [dx, dy] = [b.x - o.x, (b.y - o.y) / CARRY.flat];
+    const d = Math.hypot(dx, dy);
+    const [ux, uy] = d > 1 ? [dx / d, dy / d] : [o.face, 0];
+    const [tx, ty] = toe(o, ux, uy, CARRY.rest);
+    const still = speedOf(b) < 14 && o.speed < 8;
+    if (still && Math.hypot(b.x - o.x - tx, b.y - o.y - ty) < 3.5) {
+      if (b.z < 1) b.vx = b.vy = 0;
+      this.heading = [ux, uy];
+      return;
+    }
+    if (this.phaseT < (speedOf(b) > 40 ? CARRY.least : CARRY.settle)) return;
+    this.touch(o, 0, 0, ux, uy, CARRY.settle, CARRY.rest);
+    b.vz = 0;
+    if (!o.acting && speedOf(b) > 40) o.play('trap');
+    this.tell('touch', 0.4);
   }
 
   /** A loose ball belongs to the first who can bring it down. */
@@ -694,6 +785,7 @@ export class Match {
         b.vz = Math.min(Math.abs(b.vz) * 0.3, 35);
       }
       this.give(m);
+      if (!m.acting && m.speed < PACE.jog * 0.6) m.play('trap');
       this.tell('touch', 0.6);
       return;
     }

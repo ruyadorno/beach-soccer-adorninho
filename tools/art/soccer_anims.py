@@ -26,13 +26,66 @@ def sprint(i):
     return bare(anims.sprint(i))
 
 
+# With the ball: it lies 14 pixels ahead of him when a toe meets it, 11 under his sole, and it is 11 across. The game
+# touches it on frames 7 (near foot) and 3 (far foot): see TOE in src/game/moves.ts.
+TOE_OUT = [
+    (4.6, 3.0, -8),      # 0 it has gone, and the foot comes down behind it
+    (2.6, 2.4, 0),
+    (-2.6, 2.6, -8),
+    (-7.0, 4.4, -50),
+    (-8.4, 7.6, -100),
+    (-4.0, 8.0, -70),
+    (1.6, 6.6, -24),     # 6 the knee comes through
+    (7.0, 4.2, 22),      # 7 toe to the ball
+]
+
+
+def dribble(i, pitch, reach, swing, drop):
+    """Short steps over the ball, knees bent, arms out for balance and his eyes on it."""
+    near, far = [(x * (reach if x < 0 else 1), y, a) for x, y, a in (TOE_OUT[i % 8], TOE_OUT[(i + 4) % 8])]
+    na, fa = anims.arms(i, swing=swing, bend=70)
+    dip = (0.2, -0.5, -0.2, 0.4)[i % 4]
+    return dict(pitch=pitch, head_pitch=pitch + 8, head_tilt=-0.10, root=(-1.0, 12.8 - drop + dip), near_foot=near, far_foot=far, near_arm=na, far_arm=fa)
+
+
 def carry(i):
-    """With the ball at his feet: every other step lifts it out of the sand, his eyes on it."""
-    p = run(i)
-    p.update(pitch=12, head_pitch=16, head_tilt=-0.10)
-    if i % 8 in (6, 7):
-        p['near_foot'] = ((5.5, 6.4, 30), (9.0, 5.8, 38))[i % 8 - 6]
-    return p
+    return dribble(i, 10, 0.85, 34, 0)
+
+
+def dash(i):
+    return dict(dribble(i, 20, 1.2, 58, 0.3), face='grit')
+
+
+def hold(i):
+    """Standing with his foot on it: it is his."""
+    return dict(pitch=2, head_pitch=8, root=(-1.2, 13.3 - 0.3 * i), near_foot=(8.2, 12.6 - 0.2 * i, 4), far_foot=(-2.2, 2.4, 0), near_arm=(-18, 18), far_arm=(24, 60))
+
+
+def trap(i):
+    """It comes to him: the sole goes up to meet it, and down on it."""
+    return [
+        dict(pitch=-4, head_pitch=14, root=(-1.6, 12.8), near_foot=(8.6, 8.6, 38), far_foot=(-2.4, 2.4, 0), **ARMS_WIDE),
+        dict(pitch=4, head_pitch=14, root=(-1.0, 12.8), near_foot=(8.4, 12.2, 12), far_foot=(-2.4, 2.4, 0), **ARMS_WIDE),
+    ][i]
+
+
+def cut(i):
+    """The inside of the foot takes it round the corner: low, leaning into it."""
+    return [
+        dict(pitch=14, head_pitch=22, root=(-1.0, 11.6), near_foot=(3.0, 4.6, 10), far_foot=(-3.6, 2.4, -8), stance=4.4, **ARMS_WIDE),
+        dict(pitch=10, head_pitch=20, root=(-0.6, 11.4), near_foot=(8.0, 4.2, 26), far_foot=(-3.8, 2.6, -20), stance=4.6, **ARMS_WIDE),
+        dict(pitch=12, head_pitch=18, root=(-0.6, 12.2), near_foot=(5.0, 2.8, 4), far_foot=(-5.0, 4.4, -48), stance=3.8, **ARMS_WIDE),
+    ][i]
+
+
+def drag(i):
+    """The sole on top of it, and back it rolls under him while he turns."""
+    return [
+        dict(pitch=-2, head_pitch=16, root=(-1.4, 12.8), near_foot=(8.6, 12.4, 4), far_foot=(-2.4, 2.4, 0), **ARMS_WIDE),
+        dict(pitch=6, head_pitch=24, root=(-1.0, 12.4), near_foot=(3.6, 11.4, -14), far_foot=(-3.0, 2.4, 0), stance=3.8, **ARMS_WIDE),
+        dict(pitch=14, head_pitch=22, root=(-0.6, 11.8), near_foot=(3.0, 6.0, -10), far_foot=(-3.8, 2.6, -14), stance=3.8, **ARMS_WIDE),
+        dict(pitch=14, head_pitch=20, root=(-0.6, 12.2), near_foot=(7.0, 4.2, 20), far_foot=(-4.4, 3.2, -34), **ARMS_WIDE),
+    ][i]
 
 
 def flick(i):
@@ -154,10 +207,11 @@ def whistle(i):
     ][i]
 
 
-TURNED = ('idle', 'run', 'sprint', 'carry', 'flick', 'shoot', 'poke')     # drawn in all five turns (cast.TURN): the rest are only ever seen from the side
+TURNED = ('idle', 'run', 'sprint', 'carry', 'dash', 'hold', 'trap', 'cut', 'drag', 'flick', 'shoot', 'poke')     # drawn in all five turns (cast.TURN): the rest are only ever seen from the side
 ANIMS = {   # frames, pose, milliseconds
     'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65),
-    'carry': (8, carry, 85), 'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (7, bike, 75),
+    'carry': (8, carry, 72), 'dash': (8, dash, 62), 'hold': (2, hold, 420), 'trap': (2, trap, 90), 'cut': (3, cut, 75), 'drag': (4, drag, 72),
+    'flick': (4, flick, 80), 'shoot': (5, shoot, 70), 'volley': (4, volley, 75), 'bike': (7, bike, 75),
     'head': (3, head, 90), 'chest': (2, chest, 110), 'tackle': (4, tackle, 90), 'poke': (3, poke, 70), 'mark': (2, mark, 260),
     'fall': (3, fall, 120), 'save': (3, save, 100), 'celebrate': (6, celebrate, 95), 'sad': (2, sad, 400),
 }

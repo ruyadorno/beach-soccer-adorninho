@@ -66,9 +66,10 @@ function tune(notes: string[], each: number, opts: Partial<Tone> = {}): void {
 
 const EFFECTS = {
   // The ball. Sand swallows most of a kick: a thud and a hiss, higher and louder the harder it is.
+  // A touch comes at every step, so it is soft.
   touch: () => {
-    tone({ type: 'sine', from: 190, to: 95, dur: 0.05, gain: 0.16 });
-    hiss({ from: 1500, to: 600, dur: 0.05, gain: 0.08 });
+    tone({ type: 'sine', from: 190, to: 95, dur: 0.05, gain: 0.1 });
+    hiss({ from: 1500, to: 600, dur: 0.05, gain: 0.05 });
   },
   pass: () => {
     tone({ type: 'sine', from: 260, to: 110, dur: 0.08, gain: 0.32 });

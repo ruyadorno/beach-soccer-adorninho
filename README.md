@@ -4,9 +4,9 @@ Two-a-side beach soccer with Adorninho, on the console of [Adorninho's Escape](h
 
 **Status: proof of concept.** One match of one period can be played: the Vultures against the Porks, two against two, in English, Portuguese and French. The playoff, the other clubs and people, the album and the rest are still mockups.
 
-![A meteor bicycle kick in the proof of concept](docs/design/clip-poc.gif)
+![Dribbling, turning and a meteor shot in the proof of concept](docs/design/clip-poc.gif)
 
-The clip runs in the game, from a position set up for it, and then winds its replay. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
+The clip runs in the game, from a position set up for it, with the others kept out of the way. The other pictures in [`docs/design/`](docs/design/) are mockups from before the joystick, and the plays in them are scripted by hand.
 
 ## Playing it
 
@@ -25,6 +25,8 @@ npm run build      # a static page in dist/
 | Green twice | Bicycle kick, or a volley when running at the goal | |
 
 On a keyboard the arrows run in eight directions (twice, or with Shift, to sprint), **A** is yellow and **S** is green. A gamepad does the same with its stick, its bottom and right buttons, and a shoulder button to sprint. `P` or `Esc` pauses. The joystick aims a kick, and bends the ball for a moment after it. Standing still shields the ball.
+
+Only a foot moves the ball. He touches it at every step, takes it round a corner with the inside of his foot, rolls it back under his sole to turn round, and puts his foot on it when he stops. A ball out of reach of his feet cannot be kicked or steered: he has to run to it first.
 
 A pass pressed while a teammate has the ball asks for it, and a shot tells them to have a go. A kick pressed just before a high ball arrives is struck in the air.
 

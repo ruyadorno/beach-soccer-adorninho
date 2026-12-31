@@ -244,7 +244,8 @@ export class MatchScene extends Phaser.Scene {
     switch (e.what) {
       case 'touch':
         if (seen) sound('touch');
-        if (!wet) this.sand.puff(e.x, e.y, 4);
+        // A whole step of the dribble is one touch: a few grains, so that the foot and the ball are seen.
+        if (!wet) this.sand.puff(e.x, e.y, e.hard >= 1 ? 6 : 2, 0, e.hard >= 1);
         break;
       case 'kick':
         sound(e.hard > 0.3 ? 'shoot' : 'pass');
@@ -253,7 +254,7 @@ export class MatchScene extends Phaser.Scene {
       case 'land':
         if (wet) {
           if (e.hard > 60) this.sand.splash(e.x, e.y);
-        } else {
+        } else if (!m.owned || e.hard > 60) {
           this.sand.land(e.x, e.y, e.hard);
           if (e.hard > 40 && !m.owned && seen) sound('land');
         }
@@ -402,7 +403,7 @@ export class MatchScene extends Phaser.Scene {
     const skin = shot ? `ball-${shot}` : 'ball';
     if (this.ball.texture.key !== skin) this.ball.setTexture(skin);
     this.ball.setFrame(((Math.round(b.spin * 3) % 8) + 8) % 8).setScale(shot === 'meteor' ? 1.35 : shot ? 1.15 : 1);
-    if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t);
+    if (live || this.replay!.rate > 0) this.sand.drag(flow, b, men, t, this.shown.owned);
     this.sand.update(flow, cam);
     this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');
     this.things.update(flow, t, cam, this.shown.things, men);
