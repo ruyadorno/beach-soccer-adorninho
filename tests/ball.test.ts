@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Ball, type BallEvent, newBall, speedOf, stepBall, travel } from '../src/game/ball';
+import { type Ball, type BallEvent, newBall, overBar, speedOf, stepBall, travel } from '../src/game/ball';
 import { seeded } from '../src/game/rng';
 import { seaEdge, surge } from '../src/game/sea';
 import { GOAL, PITCH, SEA } from '../src/tuning';
@@ -81,6 +81,13 @@ describe('the edges of the pitch', () => {
 });
 
 describe('the goal', () => {
+  it('has nothing in front of a ball that is over the bar, and its net in front of one that is under it', () => {
+    for (const x of [-10, 4, PITCH.length - 4, PITCH.length + 10]) {
+      expect(overBar({ x, z: GOAL.tall + 5 })).toBe(true);
+      expect(overBar({ x, z: 20 })).toBe(false);
+    }
+    expect(overBar({ x: PITCH.length / 2, z: 90 })).toBe(false);
+  });
   const shoot = (y: number, z: number): { b: Ball; events: BallEvent[] } => {
     const b = kick(newBall(PITCH.length - 30, y, z), 300, 0, 21);
     return { b, events: run(b, 0.6) };

@@ -42,6 +42,8 @@ export class Arena {
     still('lines', -off, 0, DEPTH.lines);
     const net = (side: 'left' | 'right'): Phaser.GameObjects.Sprite => {
       const x = (side === 'left' ? 0 : PITCH.length) + SCENERY.goal[side];
+      // The bar and the net on top hang over whoever is in the goal, so they are drawn after him.
+      still(`goal-${side}-top`, x, SCENERY.goal.y, DEPTH.play + PITCH.mid + 21.4);
       still(`goal-${side}-front`, x, SCENERY.goal.y, DEPTH.play + PITCH.mid + 21.5);
       const s = scene.add.sprite(0, SCENERY.goal.y, `goal-${side}-back`, 0).setOrigin(0, 0).setDepth(DEPTH.play + PITCH.mid - 22);
       this.fixed.push({ obj: s, x });

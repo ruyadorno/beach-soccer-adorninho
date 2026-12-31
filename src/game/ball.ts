@@ -20,6 +20,9 @@ export type BallEvent = { what: 'land' | 'board' | 'post' | 'net' | 'splash'; ha
 
 export const newBall = (x: number, y: number, z = 0): Ball => ({ x, y, z, vx: 0, vy: 0, vz: 0, spin: 0, afloat: false });
 
+/** It is at a goal and higher than the bar, so nothing of the goal is in front of it. */
+export const overBar = (b: Pick<Ball, 'x' | 'z'>): boolean => b.z >= GOAL.tall && (b.x < GOAL.deep || b.x > PITCH.length - GOAL.deep);
+
 export const speedOf = (b: Ball): number => Math.hypot(b.vx, b.vy);
 
 /**

@@ -4,7 +4,7 @@ import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { BATUCADA } from '../audio/songs';
 import { VIEW } from '../config';
-import { speedOf } from '../game/ball';
+import { overBar, speedOf } from '../game/ball';
 import { Match, type MatchEvent } from '../game/match';
 import { BAD } from '../game/powers';
 import { type Instant, type Referee, Replay, Tape } from '../game/replay';
@@ -18,7 +18,7 @@ import { freshMenu, readMenu } from '../input/menu';
 import { thumb } from '../input/thumb';
 import { storage } from '../storage';
 import { STR } from '../strings';
-import { MATCH, PITCH, REPLAY } from '../tuning';
+import { GOAL, MATCH, PITCH, REPLAY } from '../tuning';
 import { hud } from '../ui/hud';
 import { fitCamera } from '../view';
 import { Arena, DEPTH, lean } from '../views/arena';
@@ -399,7 +399,8 @@ export class MatchScene extends Phaser.Scene {
     this.apito.referee(move, move === 'whistle' ? 0.8 - ref.blow : ref.clock, ref.x, PITCH.back + 9, ref.face, cam);
 
     const bx = b.x - cam + lean(b.y);
-    this.ball.setPosition(bx, b.y - b.z).setDepth(DEPTH.play + b.y + 0.6);
+    const row = DEPTH.play + (overBar(b) ? Math.max(b.y, GOAL.to + 1) : b.y);
+    this.ball.setPosition(bx, b.y - b.z).setDepth(row + 0.6);
     this.ballShadow.setPosition(bx, b.y + 1).setScale(Math.max(0.55, 1 - b.z * 0.006)).setVisible(!b.afloat);
     const shot = this.shown.charged;
     const skin = shot ? `ball-${shot}` : 'ball';
@@ -416,7 +417,7 @@ export class MatchScene extends Phaser.Scene {
     else this.holder.update(dt, cam, this.shown);
 
     const g = this.lines.clear();
-    this.streak(this.wake.clear().setDepth(DEPTH.play + b.y + 0.5), flow, cam);
+    this.streak(this.wake.clear().setDepth(row + 0.5), flow, cam);
     // The power of the kick he is winding up.
     const charge = this.controls.charge;
     if (charge && charge.power > 0.2 && m.phase === 'play') {

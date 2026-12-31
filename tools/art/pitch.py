@@ -164,7 +164,7 @@ def _net(d, quad, nx, ny, col):
 
 
 def goal(out, side, cam, part, bulge=0.0, at=(0.5, 0.5)):
-    """A goal in two parts: what is behind whoever stands in it ('back'), and the near post with its side net ('front')."""
+    """A goal in three parts: what is behind whoever stands in it ('back'), the crossbar and the net over his head ('top'), and the near post with its side net ('front')."""
     gx, s = (0, -1) if side == 'left' else (LENGTH, 1)
     y0, y1 = MOUTH
     deep, deep_top = 22 * s, 11 * s
@@ -198,9 +198,12 @@ def goal(out, side, cam, part, bulge=0.0, at=(0.5, 0.5)):
                     d.line([g[i][j], g[i + 1][j]], fill=net)
                 if j < m:
                     d.line([g[i][j], g[i][j + 1]], fill=net)
+        post(d, far, ft)
+        d.line([fb, nb], fill=(200, 204, 220, 255)), d.line([fb, fbt], fill=(200, 204, 220, 255))
+    elif part == 'top':
         _net(d, (ft, nt, nbt, fbt), 8, 2, net)
-        post(d, far, ft), post(d, ft, nt, bar=True)
-        d.line([fbt, nbt], fill=(200, 204, 220, 255)), d.line([fb, nb], fill=(200, 204, 220, 255)), d.line([fb, fbt], fill=(200, 204, 220, 255))
+        d.line([fbt, nbt], fill=(200, 204, 220, 255))
+        post(d, ft, nt, bar=True)
     else:
         _net(d, (near, nb, nbt, nt), 4, 9, (255, 255, 255, 105))
         d.line([nb, nbt], fill=(200, 204, 220, 255)), d.line([near, nb], fill=(200, 204, 220, 255))

@@ -93,9 +93,10 @@ def export_arena():
             A.goal(lay, side, gx - 100, 'back', d, (u, 0.42))
             back.paste(lay.crop(box), (80 * i, 0))
         save(back, 'scenery', 'goal-%s-back.png' % side)
-        lay = Image.new('RGBA', (A.V, A.V))
-        A.goal(lay, side, gx - 100, 'front')
-        save(lay.crop(box), 'scenery', 'goal-%s-front.png' % side)
+        for part in ('top', 'front'):
+            lay = Image.new('RGBA', (A.V, A.V))
+            A.goal(lay, side, gx - 100, part)
+            save(lay.crop(box), 'scenery', 'goal-%s-%s.png' % (side, part))
         print(side, 'goal: put the picture at', x0 - 100, top)
 
 

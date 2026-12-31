@@ -32,7 +32,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('boards', 'scenery/boards.png', { frameWidth: boards.w, frameHeight: boards.h });
     for (const side of ['left', 'right']) {
       this.load.spritesheet(`goal-${side}-back`, `scenery/goal-${side}-back.png`, { frameWidth: goal.w, frameHeight: goal.h });
-      this.load.image(`goal-${side}-front`, `scenery/goal-${side}-front.png`);
+      for (const part of ['top', 'front']) this.load.image(`goal-${side}-${part}`, `scenery/goal-${side}-${part}.png`);
     }
     for (const k of ['sand', 'lines', 'sky']) this.load.image(k, `scenery/${k}.png`);
     this.load.image('title', `scenery/title-${LANG}.png`);

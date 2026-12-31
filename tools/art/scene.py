@@ -68,7 +68,7 @@ def draw(cam, t, men, ball=None, crowd=0.5, colours=(), hero=None, puffs=(), bul
     for m in men:
         items.append((m.y, 'man', m))
     for side in ('left', 'right'):
-        items += [(A.MOUTH[0] - 1, 'goalback', side), (A.MOUTH[1] + 0.5, 'goalfront', side)]
+        items += [(A.MOUTH[0] - 1, 'goalback', side), (A.MOUTH[1] + 0.4, 'goaltop', side), (A.MOUTH[1] + 0.5, 'goalfront', side)]
     if ball:
         items.append((ball.y + 0.6, 'ball', ball))
     for m in men:

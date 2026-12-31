@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { POWERS } from '../src/game/powers';
 import { MOVES, REF_MOVES, TURNED } from '../src/game/moves';
@@ -13,6 +14,40 @@ const size = (file: string): [number, number] => {
   const b = readFileSync(new URL(file, root));
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
+
+/** Every colour in a PNG of 8-bit RGBA, as the exporter saves the small ones. */
+const coloursOf = (file: string): Set<string> => {
+  const b = readFileSync(new URL(file, root));
+  expect([b[24], b[25], b[28]]).toEqual([8, 6, 0]);
+  const parts: Buffer[] = [];
+  for (let i = 8; i < b.length; i += b.readUInt32BE(i) + 12) if (b.toString('latin1', i + 4, i + 8) === 'IDAT') parts.push(b.subarray(i + 8, i + 8 + b.readUInt32BE(i)));
+  const raw = inflateSync(Buffer.concat(parts));
+  const [w, h] = size(file);
+  const row = w * 4;
+  const px = Buffer.alloc(row * h);
+  const out = new Set<string>();
+  for (let y = 0; y < h; y++) {
+    const kind = raw[y * (row + 1)];
+    for (let x = 0; x < row; x++) {
+      const left = x < 4 ? 0 : px[y * row + x - 4]!;
+      const up = y ? px[(y - 1) * row + x]! : 0;
+      const corner = x < 4 || !y ? 0 : px[(y - 1) * row + x - 4]!;
+      const [p, q, r] = [Math.abs(up - corner), Math.abs(left - corner), Math.abs(left + up - 2 * corner)];
+      const guess = [0, left, up, (left + up) >> 1, p <= q && p <= r ? left : q <= r ? up : corner][kind!]!;
+      px[y * row + x] = raw[y * (row + 1) + 1 + x]! + guess;
+    }
+  }
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3]) out.add(px.toString('hex', i, i + 4));
+  return out;
+};
+
+describe('the crests', () => {
+  it('are in the colours of the shirt and in no other', () => {
+    for (const [id, shirt] of [['vultures', ['d8202cff', '16161fff']], ['porks', ['138a45ff', 'ffffffff']]] as const) {
+      for (const k of ['crest', 'crest-big']) expect([...coloursOf(`sprites/${k}-${id}.png`)].toSorted()).toEqual([...shirt].toSorted());
+    }
+  });
+});
 
 describe('the pictures the game loads', () => {
   it('has every move the game plays, as long as the game thinks it is', () => {
@@ -42,6 +77,7 @@ describe('the pictures the game loads', () => {
     for (const k of ['crowd', 'crowd-goal']) expect(size(`scenery/${k}.png`)).toEqual([crowd.w, crowd.h * crowd.frames]);
     expect(size('scenery/boards.png')).toEqual([boards.w, boards.h * BOARDS.reduce((n, b) => n + boards.rows[b], 0)]);
     expect(size('scenery/goal-left-back.png')).toEqual([goal.w * 10, goal.h]);
+    for (const side of ['left', 'right']) for (const part of ['top', 'front']) expect(size(`scenery/goal-${side}-${part}.png`)).toEqual([goal.w, goal.h]);
     expect(size('scenery/sand.png')[0]).toBe(crowd.w);
   });
 });
