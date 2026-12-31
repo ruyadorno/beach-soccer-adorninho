@@ -74,7 +74,7 @@ Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine
 
 Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
 
-Every push runs those four. The game goes live at [ruyadorno.com/beach-soccer-adorninho](https://ruyadorno.com/beach-soccer-adorninho/), on GitHub Pages, from a push to `main`, or from any branch by running "Build, test and deploy" by hand in the Actions tab. A push to another branch changes nothing there.
+Every push runs those four. The game goes live at [ruyadorno.com/beach-soccer-adorninho](https://ruyadorno.com/beach-soccer-adorninho/), on GitHub Pages, from a push to `main`. A push to another branch changes nothing there.
 
 ## Drawing the mockups
 
