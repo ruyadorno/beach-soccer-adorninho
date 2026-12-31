@@ -170,6 +170,9 @@ export const STICK = { reach: 130, dead: 0.22, /** Pushed this far he sprints. *
 
 export const MATCH = {
   seconds: 120,
+  periods: 3,
+  /** Between two of them, while the sides change ends. */
+  interval: 2.6,
   /** On a draw, one more minute where the next goal wins. */
   golden: 60,
   kickoff: 1.5,
@@ -181,6 +184,35 @@ export const MATCH = {
   points: { goal: 1000, air: 500, clear: 2000 },
 } as const;
 
+/** One against one from the spot: after a foul in front of the goal, and three each when nobody has won. */
+export const PENALTY = {
+  /** The ball, from the goal line, the shooter's run-up behind it, where the keeper stands, and where the others wait. */
+  from: 74,
+  runUp: 26,
+  off: 5,
+  others: 150,
+  each: 3,
+  /** Seconds before anybody may shoot, how long Adorninho may take over it, and how long a rival does. */
+  ready: 0.9,
+  patience: 7,
+  rival: [0.7, 1.9],
+  /** A rival's run-up comes from this far to the side, straight at the corner he means. Now and then he only pretends. */
+  tell: 15,
+  fake: 0.14,
+  /** Along his line the keeper steps, and a dive takes him this fast for this long. His arms get this far, a little further in a dive, and this high. */
+  step: 34,
+  dive: { speed: 78, for: 0.2 },
+  reach: 8.5,
+  stretch: 1.5,
+  high: 44,
+  /** A rival in the goal goes the right way this often, more with a better GUARD, and so late. */
+  read: { least: 0.12, perGuard: 0.06 },
+  late: [0.02, 0.12],
+  stray: 0.8,
+  /** After it, before the next. */
+  after: 1.7,
+} as const;
+
 export const RIVALS = {
   /** How often one looks up and thinks again. */
   think: 0.24,
@@ -190,10 +222,17 @@ export const RIVALS = {
   shootFrom: 125,
   /** How far off they go to fetch something good. */
   fetch: 80,
-  /** How far their shots stray, next to Adorninho's side. */
-  stray: 1.8,
-  /** A rival runs this share of what the legs would allow. */
-  effort: 0.9,
+  /**
+   * The clubs are all alike, but the cup gets harder: from the first round to the final the rivals
+   * run nearer to what their legs allow (`effort`), look up more often, try for the ball sooner,
+   * and their shots stray less next to those of Adorninho's side.
+   */
+  rounds: [
+    { effort: 0.84, think: 0.29, tries: [2, 3.6], stray: 2.1 },
+    { effort: 0.88, think: 0.26, tries: [1.8, 3.2], stray: 1.9 },
+    { effort: 0.92, think: 0.23, tries: [1.5, 2.8], stray: 1.7 },
+    { effort: 0.96, think: 0.2, tries: [1.3, 2.5], stray: 1.5 },
+  ],
 } as const;
 
 /** What turns up on the sand. The stats are added to a person's own while it lasts. */
@@ -293,3 +332,25 @@ export const TOUCH = { reach: { up: 20, side: 60, down: 60 } } as const;
 
 /** How late the sound of the very first press may play, and how long a start of the sound may take, in milliseconds. */
 export const SOUND = { keep: 500, patience: 1500 } as const;
+
+/** The album. Seconds: how long a new sticker stays in view, and how close two things must be to belong together. */
+export const STICKER = {
+  toast: 3.2,
+  /** A goal this soon after a board or a pass came from it, and a ball is a gift of the sea for this long. */
+  board: 2.5,
+  assist: 5,
+  wave: 1.6,
+  /** The last seconds of a match. */
+  late: 10,
+  steals: 5,
+  slides: 3,
+} as const;
+
+/** The cup. */
+export const CUP = {
+  clubs: 16,
+  rounds: 4,
+  /** How full the stand is in each round, as `tools/art/export.py` paints it. */
+  seats: [0.13, 0.4, 0.72, 1],
+  light: ['noon', 'noon', 'sunset', 'night'],
+} as const;

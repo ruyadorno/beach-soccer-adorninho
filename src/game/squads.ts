@@ -1,19 +1,17 @@
 import type { Person } from './man';
+import wardrobe from './wardrobe.json';
 
-const person = (id: string, name: string, pace: number, shot: number, touch: number, steal: number, guard: number): Person => ({ id, name, stats: { pace, shot, touch, steal, guard } });
+export type PersonId = keyof typeof wardrobe.people;
+const person = (id: PersonId): Person => ({ id, ...wardrobe.people[id] });
 
-/** The people of the proof of concept. All thirty-two, with their numbers, are in `tools/art/people.py`. */
-export const ADORNINHO = person('adorninho', 'ADORNINHO', 4, 4, 4, 4, 4);
-export const TRANCA = person('tranca', 'TRANCA', 4, 3, 5, 2, 1);
-export const BIA = person('menina', 'BIA', 5, 2, 4, 3, 1);
-export const JAMANTA = person('jamanta', 'JAMANTA', 1, 5, 2, 3, 4);
+/** The thirty-one people of the beach. No two have the same numbers. They are drawn in `tools/art/people.py`. */
+export const PEOPLE: readonly PersonId[] = (Object.keys(wardrobe.people) as PersonId[]).filter((id) => id !== 'adorninho');
+export const personOf = person;
 
-export interface Club {
-  id: string;
-  code: string;
-}
-export const VULTURES: Club = { id: 'vultures', code: 'VUL' };
-export const PORKS: Club = { id: 'porks', code: 'POR' };
+export const ADORNINHO = person('adorninho');
+export const TRANCA = person('tranca');
+export const BIA = person('menina');
+export const JAMANTA = person('jamanta');
 
 /** The seven boards under the stand. Every match has its own, and all seven come round before one comes back. */
 export const BOARDS = ['painted', 'calcadao', 'chita', 'cordel', 'led', 'sunset', 'azulejo'] as const;

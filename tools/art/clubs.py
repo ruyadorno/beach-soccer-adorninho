@@ -48,7 +48,20 @@ ORDER = list(CLUBS)
 REFEREE = dict(name='REFEREE', pattern='sleeves', a='#ff4fa0', b='black', c='black', shorts='black')
 
 
-def kit(club):
+# What a club wears when the other side looks too much like it: src/game/clubs.ts decides when.
+AWAY = {
+    'foxes': ('plain', 'white', '#1f55d8', '#1f55d8', '#1f55d8'), 'roosters': ('plain', 'white', 'black', 'black', 'white'),
+    'porks': ('plain', 'white', '#138a45', '#138a45', '#138a45'), 'vultures': ('chest', 'white', '#d8202c', 'black', 'white'),
+    'hawks': ('plain', 'black', 'white', 'white', 'white'), 'saints': ('tristripes', '#e02430', 'black', 'white', 'black'),
+    'whales': ('stripes', 'black', 'white', 'white', 'black'), 'tophats': ('chest', 'white', '#8e1a3e', '#16804e', '#8e1a3e'),
+    'musketeers': ('plain', 'white', '#48a8e8', 'black', '#48a8e8'), 'whirlwinds': ('plain', 'white', '#e02828', '#e02828', '#e02828'),
+    'admirals': ('sash', 'white', 'black', 'black', 'white'), 'hounds': ('plain', 'white', 'black', 'black', 'black'),
+    'capes': ('chest', 'white', '#2468d8', '#e02c34', 'white'), 'lions': ('plain', '#f0b820', 'black', '#d0202c', 'black'),
+    'opossums': ('plain', 'white', '#e02c3c', '#e02c3c', 'white'), 'dolphins': ('plain', '#ff8ab8', '#16286e', '#16286e', '#ff8ab8'),
+}
+
+
+def kit(club, away=False):
     """What a pose needs to be dressed for a club."""
-    k = REFEREE if club == 'referee' else CLUBS[club]
+    k = REFEREE if club == 'referee' else dict(zip(('pattern', 'a', 'b', 'c', 'shorts'), AWAY[club])) if away else CLUBS[club]
     return dict(pattern=k['pattern'], trim=True, mats=dict(jA=tones(k['a']), jB=tones(k['b']), jC=tones(k['c']), sh=tones(k['shorts'])))

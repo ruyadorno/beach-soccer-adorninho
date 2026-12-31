@@ -5,7 +5,10 @@ import { BOARDS, type Board } from '../game/squads';
 import { PITCH, SEA } from '../tuning';
 import { SCENERY } from './scenery';
 
-export const DEPTH = { sky: 0, crowd: 1, sand: 2, boards: 3, sea: 4, lines: 5, marks: 6, shadows: 7, /** People, posts and the ball go by their row, from here. */ play: 10, over: 1000 } as const;
+/** The light of the day. The last matches are played at sunset and at night. */
+export type Mood = 'noon' | 'sunset' | 'night';
+
+export const DEPTH = { sky: 0, crowd: 1, sand: 2, boards: 3, sea: 4, lines: 5, marks: 6, shadows: 7, /** People, posts and the ball go by their row, from here. */ play: 10, over: 1000, light: 1500 } as const;
 
 /** How far a line across the pitch leans at a row. */
 export const lean = (y: number): number => (PITCH.mid - y) * PITCH.shear;
@@ -28,9 +31,10 @@ export class Arena {
   constructor(
     scene: Phaser.Scene,
     private readonly board: Board,
+    mood: Mood = 'noon',
   ) {
     const { off } = SCENERY;
-    this.sky = scene.add.tileSprite(0, 0, VIEW, 16, 'sky').setOrigin(0, 0).setDepth(DEPTH.sky);
+    this.sky = scene.add.tileSprite(0, 0, VIEW, 16, `sky-${mood}`).setOrigin(0, 0).setDepth(DEPTH.sky);
     this.crowd = scene.add.sprite(0, SCENERY.crowd.y, 'crowd', 0).setOrigin(0, 0).setDepth(DEPTH.crowd);
     this.boards = [0, 1].map(() => scene.add.sprite(0, SCENERY.boards.y, 'boards', 0).setOrigin(0, 0).setDepth(DEPTH.boards));
     const still = (key: string, x: number, y: number, depth: number): Phaser.GameObjects.Image => {
@@ -59,6 +63,7 @@ export class Arena {
     this.sea = scene.textures.createCanvas('sea', VIEW, h)!;
     this.pixels = this.sea.context.createImageData(VIEW, h);
     scene.add.image(0, SEA_TOP, 'sea').setOrigin(0, 0).setDepth(DEPTH.sea);
+    if (mood !== 'noon') light(scene, mood);
   }
 
   private boardRow(t: number): number {
@@ -145,4 +150,30 @@ function hash(a: number, b: number, c: number): number {
   let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647 ^ 0x5bd1e995)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * The light over everything on the sand, as `light` in `tools/art/scene.py` paints it: the whole view is
+ * multiplied by one colour, with two pools of floodlight in it at night, and a haze goes over that.
+ */
+function light(scene: Phaser.Scene, mood: 'sunset' | 'night'): void {
+  const { times, haze, k } = { sunset: { times: [1, 0.86, 0.83], haze: 0x8c326e, k: 0.08 }, night: { times: [0.72, 0.7, 0.98], haze: 0x181050, k: 0.12 } }[mood];
+  const key = `light-${mood}`;
+  if (!scene.textures.exists(key)) {
+    const t = scene.textures.createCanvas(key, VIEW, VIEW)!;
+    const im = t.context.createImageData(VIEW, VIEW);
+    const warm = [1, 0.95, 0.75];
+    for (let y = 0; y < VIEW; y++) {
+      for (let x = 0; x < VIEW; x++) {
+        const lamp = mood === 'night' ? [40, 200].reduce((n, cx) => n + 0.5 * Math.max(0, 1 - Math.hypot((x - cx) / 150, (y - 130) / 95)), 0) : 0;
+        const i = (y * VIEW + x) * 4;
+        for (let c = 0; c < 3; c++) im.data[i + c] = Math.min(255, 255 * times[c]! * (1 + lamp * warm[c]!));
+        im.data[i + 3] = 255;
+      }
+    }
+    t.context.putImageData(im, 0, 0);
+    t.refresh();
+  }
+  scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(DEPTH.light).setBlendMode(Phaser.BlendModes.MULTIPLY);
+  scene.add.rectangle(0, 0, VIEW, VIEW, haze, k).setOrigin(0, 0).setDepth(DEPTH.light + 1);
 }

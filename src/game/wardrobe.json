@@ -1,0 +1,1588 @@
+{
+ "patterns": [
+  "plain",
+  "stripes",
+  "tristripes",
+  "hoops",
+  "trihoops",
+  "sash",
+  "chest",
+  "yoke",
+  "sleeves",
+  "halves"
+ ],
+ "bands": [
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   1
+  ],
+  [
+   1,
+   1
+  ],
+  [
+   1,
+   2
+  ],
+  [
+   2,
+   2
+  ],
+  [
+   2,
+   3
+  ],
+  [
+   3,
+   3
+  ],
+  [
+   3,
+   4
+  ],
+  [
+   4,
+   4
+  ]
+ ],
+ "wash": {
+  "blue": [
+   92,
+   150,
+   214
+  ],
+  "how": [
+   0.5,
+   0.43000000000000005,
+   0.36000000000000004
+  ]
+ },
+ "clubs": {
+  "foxes": {
+   "code": "FOX",
+   "stand": [
+    "#1f55d8",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#0d246a",
+       "#163b9f",
+       "#1f55d8",
+       "#507ae1",
+       "#8ba7eb"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0d246a",
+       "#163b9f",
+       "#1f55d8",
+       "#507ae1",
+       "#8ba7eb"
+      ],
+      [
+       "#0d246a",
+       "#163b9f",
+       "#1f55d8",
+       "#507ae1",
+       "#8ba7eb"
+      ],
+      [
+       "#0d246a",
+       "#163b9f",
+       "#1f55d8",
+       "#507ae1",
+       "#8ba7eb"
+      ]
+     ]
+    }
+   ]
+  },
+  "roosters": {
+   "code": "ROO",
+   "stand": [
+    "#2a2a3a",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 1,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "porks": {
+   "code": "POR",
+   "stand": [
+    "#138a45",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#083a2c",
+       "#0d6138",
+       "#138a45",
+       "#47a46e",
+       "#84c29e"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#083a2c",
+       "#0d6138",
+       "#138a45",
+       "#47a46e",
+       "#84c29e"
+      ],
+      [
+       "#083a2c",
+       "#0d6138",
+       "#138a45",
+       "#47a46e",
+       "#84c29e"
+      ],
+      [
+       "#083a2c",
+       "#0d6138",
+       "#138a45",
+       "#47a46e",
+       "#84c29e"
+      ]
+     ]
+    }
+   ]
+  },
+  "vultures": {
+   "code": "VUL",
+   "stand": [
+    "#d8202c",
+    "#2a2a3a"
+   ],
+   "kits": [
+    {
+     "pattern": 3,
+     "tones": [
+      [
+       "#5b0d21",
+       "#971626",
+       "#d8202c",
+       "#e1515a",
+       "#eb8b91"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    },
+    {
+     "pattern": 6,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5b0d21",
+       "#971626",
+       "#d8202c",
+       "#e1515a",
+       "#eb8b91"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "hawks": {
+   "code": "HAW",
+   "stand": [
+    "#ffffff",
+    "#2a2a3a"
+   ],
+   "kits": [
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "saints": {
+   "code": "SAI",
+   "stand": [
+    "#ffffff",
+    "#e02430"
+   ],
+   "kits": [
+    {
+     "pattern": 6,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5e0f23",
+       "#9d1929",
+       "#e02430",
+       "#e7545e",
+       "#ef8d93"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 2,
+     "tones": [
+      [
+       "#5e0f23",
+       "#9d1929",
+       "#e02430",
+       "#e7545e",
+       "#ef8d93"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    }
+   ]
+  },
+  "whales": {
+   "code": "WHA",
+   "stand": [
+    "#ffffff",
+    "#9fd8f0"
+   ],
+   "kits": [
+    {
+     "pattern": 8,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#435b74",
+       "#6f97b0",
+       "#9fd8f0",
+       "#b4e1f3",
+       "#cdebf7"
+      ],
+      [
+       "#124166",
+       "#1d6c99",
+       "#2a9ad0",
+       "#59b0da",
+       "#90cae7"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 1,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    }
+   ]
+  },
+  "tophats": {
+   "code": "TOP",
+   "stand": [
+    "#8e1a3e",
+    "#16804e"
+   ],
+   "kits": [
+    {
+     "pattern": 2,
+     "tones": [
+      [
+       "#3c0b29",
+       "#631233",
+       "#8e1a3e",
+       "#a74c68",
+       "#c4889b"
+      ],
+      [
+       "#093630",
+       "#0f5a3e",
+       "#16804e",
+       "#499c75",
+       "#86bda3"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 6,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#3c0b29",
+       "#631233",
+       "#8e1a3e",
+       "#a74c68",
+       "#c4889b"
+      ],
+      [
+       "#093630",
+       "#0f5a3e",
+       "#16804e",
+       "#499c75",
+       "#86bda3"
+      ],
+      [
+       "#3c0b29",
+       "#631233",
+       "#8e1a3e",
+       "#a74c68",
+       "#c4889b"
+      ]
+     ]
+    }
+   ]
+  },
+  "musketeers": {
+   "code": "MUS",
+   "stand": [
+    "#48a8e8",
+    "#2a2a3a"
+   ],
+   "kits": [
+    {
+     "pattern": 2,
+     "tones": [
+      [
+       "#1e4770",
+       "#3276aa",
+       "#48a8e8",
+       "#70bbed",
+       "#a0d2f3"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#1e4770",
+       "#3276aa",
+       "#48a8e8",
+       "#70bbed",
+       "#a0d2f3"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#1e4770",
+       "#3276aa",
+       "#48a8e8",
+       "#70bbed",
+       "#a0d2f3"
+      ]
+     ]
+    }
+   ]
+  },
+  "whirlwinds": {
+   "code": "WHI",
+   "stand": [
+    "#e02828",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#5e1120",
+       "#9d1c24",
+       "#e02828",
+       "#e75757",
+       "#ef8f8f"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5e1120",
+       "#9d1c24",
+       "#e02828",
+       "#e75757",
+       "#ef8f8f"
+      ],
+      [
+       "#5e1120",
+       "#9d1c24",
+       "#e02828",
+       "#e75757",
+       "#ef8f8f"
+      ],
+      [
+       "#5e1120",
+       "#9d1c24",
+       "#e02828",
+       "#e75757",
+       "#ef8f8f"
+      ]
+     ]
+    }
+   ]
+  },
+  "admirals": {
+   "code": "ADM",
+   "stand": [
+    "#2a2a3a",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 5,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    },
+    {
+     "pattern": 5,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "hounds": {
+   "code": "HOU",
+   "stand": [
+    "#2a2a3a",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 9,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    }
+   ]
+  },
+  "capes": {
+   "code": "CAP",
+   "stand": [
+    "#2468d8",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 4,
+     "tones": [
+      [
+       "#0f2c6a",
+       "#19499f",
+       "#2468d8",
+       "#5489e1",
+       "#8db0eb"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5e1225",
+       "#9d1f2c",
+       "#e02c34",
+       "#e75a61",
+       "#ef9195"
+      ],
+      [
+       "#0f2c6a",
+       "#19499f",
+       "#2468d8",
+       "#5489e1",
+       "#8db0eb"
+      ]
+     ]
+    },
+    {
+     "pattern": 6,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#0f2c6a",
+       "#19499f",
+       "#2468d8",
+       "#5489e1",
+       "#8db0eb"
+      ],
+      [
+       "#5e1225",
+       "#9d1f2c",
+       "#e02c34",
+       "#e75a61",
+       "#ef9195"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "lions": {
+   "code": "LIO",
+   "stand": [
+    "#2a2a3a",
+    "#d0202c"
+   ],
+   "kits": [
+    {
+     "pattern": 7,
+     "tones": [
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#570d21",
+       "#921626",
+       "#d0202c",
+       "#da515a",
+       "#e78b91"
+      ],
+      [
+       "#654d1c",
+       "#a8811e",
+       "#f0b820",
+       "#f3c851",
+       "#f7da8b"
+      ],
+      [
+       "#570d21",
+       "#921626",
+       "#d0202c",
+       "#da515a",
+       "#e78b91"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#654d1c",
+       "#a8811e",
+       "#f0b820",
+       "#f3c851",
+       "#f7da8b"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ],
+      [
+       "#570d21",
+       "#921626",
+       "#d0202c",
+       "#da515a",
+       "#e78b91"
+      ],
+      [
+       "#0a0a12",
+       "#15151f",
+       "#232331",
+       "#38384c",
+       "#5a5a76"
+      ]
+     ]
+    }
+   ]
+  },
+  "opossums": {
+   "code": "OPO",
+   "stand": [
+    "#e02c3c",
+    "#ffffff"
+   ],
+   "kits": [
+    {
+     "pattern": 1,
+     "tones": [
+      [
+       "#5e1228",
+       "#9d1f32",
+       "#e02c3c",
+       "#e75a67",
+       "#ef919a"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5e1228",
+       "#9d1f32",
+       "#e02c3c",
+       "#e75a67",
+       "#ef919a"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ],
+      [
+       "#5e1228",
+       "#9d1f32",
+       "#e02c3c",
+       "#e75a67",
+       "#ef919a"
+      ],
+      [
+       "#5e1228",
+       "#9d1f32",
+       "#e02c3c",
+       "#e75a67",
+       "#ef919a"
+      ],
+      [
+       "#7f8cb4",
+       "#b9c6e4",
+       "#e6edfa",
+       "#ffffff",
+       "#ffffff"
+      ]
+     ]
+    }
+   ]
+  },
+  "dolphins": {
+   "code": "DOL",
+   "stand": [
+    "#16286e",
+    "#ff8ab8"
+   ],
+   "kits": [
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#09113d",
+       "#0f1c55",
+       "#16286e",
+       "#49578e",
+       "#868fb4"
+      ],
+      [
+       "#6b3a5c",
+       "#b26188",
+       "#ff8ab8",
+       "#ffa4c8",
+       "#ffc2da"
+      ],
+      [
+       "#6b3a5c",
+       "#b26188",
+       "#ff8ab8",
+       "#ffa4c8",
+       "#ffc2da"
+      ],
+      [
+       "#09113d",
+       "#0f1c55",
+       "#16286e",
+       "#49578e",
+       "#868fb4"
+      ]
+     ]
+    },
+    {
+     "pattern": 0,
+     "tones": [
+      [
+       "#6b3a5c",
+       "#b26188",
+       "#ff8ab8",
+       "#ffa4c8",
+       "#ffc2da"
+      ],
+      [
+       "#09113d",
+       "#0f1c55",
+       "#16286e",
+       "#49578e",
+       "#868fb4"
+      ],
+      [
+       "#09113d",
+       "#0f1c55",
+       "#16286e",
+       "#49578e",
+       "#868fb4"
+      ],
+      [
+       "#6b3a5c",
+       "#b26188",
+       "#ff8ab8",
+       "#ffa4c8",
+       "#ffc2da"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "people": {
+  "adorninho": {
+   "name": "ADORNINHO",
+   "stats": {
+    "pace": 4,
+    "shot": 4,
+    "touch": 4,
+    "steal": 4,
+    "guard": 4
+   }
+  },
+  "banhista": {
+   "name": "TONHO",
+   "stats": {
+    "pace": 4,
+    "shot": 3,
+    "touch": 4,
+    "steal": 2,
+    "guard": 2
+   }
+  },
+  "turista": {
+   "name": "GRINGO",
+   "stats": {
+    "pace": 2,
+    "shot": 5,
+    "touch": 2,
+    "steal": 3,
+    "guard": 3
+   }
+  },
+  "menina": {
+   "name": "BIA",
+   "stats": {
+    "pace": 5,
+    "shot": 2,
+    "touch": 4,
+    "steal": 3,
+    "guard": 1
+   }
+  },
+  "salvavidas": {
+   "name": "SALVA",
+   "stats": {
+    "pace": 3,
+    "shot": 2,
+    "touch": 2,
+    "steal": 3,
+    "guard": 5
+   }
+  },
+  "vendedor": {
+   "name": "PICOLE",
+   "stats": {
+    "pace": 3,
+    "shot": 3,
+    "touch": 3,
+    "steal": 4,
+    "guard": 2
+   }
+  },
+  "vovo": {
+   "name": "VOVO",
+   "stats": {
+    "pace": 1,
+    "shot": 4,
+    "touch": 5,
+    "steal": 3,
+    "guard": 2
+   }
+  },
+  "pescador": {
+   "name": "PESCA",
+   "stats": {
+    "pace": 2,
+    "shot": 3,
+    "touch": 2,
+    "steal": 5,
+    "guard": 3
+   }
+  },
+  "surfista": {
+   "name": "PARAFINA",
+   "stats": {
+    "pace": 3,
+    "shot": 3,
+    "touch": 5,
+    "steal": 2,
+    "guard": 2
+   }
+  },
+  "chefe": {
+   "name": "O CHEFE",
+   "stats": {
+    "pace": 1,
+    "shot": 5,
+    "touch": 1,
+    "steal": 5,
+    "guard": 3
+   }
+  },
+  "cafezinho": {
+   "name": "CAFEZINHO",
+   "stats": {
+    "pace": 5,
+    "shot": 3,
+    "touch": 3,
+    "steal": 2,
+    "guard": 2
+   }
+  },
+  "palha": {
+   "name": "PALHA",
+   "stats": {
+    "pace": 3,
+    "shot": 2,
+    "touch": 4,
+    "steal": 2,
+    "guard": 4
+   }
+  },
+  "brasa": {
+   "name": "BRASA",
+   "stats": {
+    "pace": 3,
+    "shot": 5,
+    "touch": 3,
+    "steal": 3,
+    "guard": 1
+   }
+  },
+  "seuze": {
+   "name": "SEU ZE",
+   "stats": {
+    "pace": 1,
+    "shot": 3,
+    "touch": 3,
+    "steal": 3,
+    "guard": 5
+   }
+  },
+  "cestinha": {
+   "name": "CESTINHA",
+   "stats": {
+    "pace": 4,
+    "shot": 2,
+    "touch": 3,
+    "steal": 5,
+    "guard": 1
+   }
+  },
+  "jamanta": {
+   "name": "JAMANTA",
+   "stats": {
+    "pace": 1,
+    "shot": 5,
+    "touch": 2,
+    "steal": 3,
+    "guard": 4
+   }
+  },
+  "canhota": {
+   "name": "CANHOTA",
+   "stats": {
+    "pace": 3,
+    "shot": 5,
+    "touch": 4,
+    "steal": 1,
+    "guard": 2
+   }
+  },
+  "disco": {
+   "name": "DISCO",
+   "stats": {
+    "pace": 2,
+    "shot": 3,
+    "touch": 5,
+    "steal": 2,
+    "guard": 3
+   }
+  },
+  "tranca": {
+   "name": "TRANCA",
+   "stats": {
+    "pace": 4,
+    "shot": 3,
+    "touch": 5,
+    "steal": 2,
+    "guard": 1
+   }
+  },
+  "profa": {
+   "name": "PROFA",
+   "stats": {
+    "pace": 2,
+    "shot": 2,
+    "touch": 4,
+    "steal": 4,
+    "guard": 3
+   }
+  },
+  "mestre": {
+   "name": "MESTRE",
+   "stats": {
+    "pace": 1,
+    "shot": 4,
+    "touch": 5,
+    "steal": 4,
+    "guard": 1
+   }
+  },
+  "espiga": {
+   "name": "ESPIGA",
+   "stats": {
+    "pace": 5,
+    "shot": 4,
+    "touch": 2,
+    "steal": 2,
+    "guard": 2
+   }
+  },
+  "jujuba": {
+   "name": "JUJUBA",
+   "stats": {
+    "pace": 4,
+    "shot": 2,
+    "touch": 5,
+    "steal": 3,
+    "guard": 1
+   }
+  },
+  "capita": {
+   "name": "CAPITA",
+   "stats": {
+    "pace": 3,
+    "shot": 3,
+    "touch": 3,
+    "steal": 3,
+    "guard": 3
+   }
+  },
+  "duda": {
+   "name": "DUDA",
+   "stats": {
+    "pace": 4,
+    "shot": 4,
+    "touch": 3,
+    "steal": 3,
+    "guard": 1
+   }
+  },
+  "pipa": {
+   "name": "PIPA",
+   "stats": {
+    "pace": 5,
+    "shot": 1,
+    "touch": 3,
+    "steal": 4,
+    "guard": 2
+   }
+  },
+  "tanque": {
+   "name": "TANQUE",
+   "stats": {
+    "pace": 2,
+    "shot": 4,
+    "touch": 1,
+    "steal": 4,
+    "guard": 4
+   }
+  },
+  "nina": {
+   "name": "NINA",
+   "stats": {
+    "pace": 4,
+    "shot": 3,
+    "touch": 2,
+    "steal": 4,
+    "guard": 2
+   }
+  },
+  "sol": {
+   "name": "SOL",
+   "stats": {
+    "pace": 2,
+    "shot": 2,
+    "touch": 4,
+    "steal": 2,
+    "guard": 5
+   }
+  },
+  "galego": {
+   "name": "GALEGO",
+   "stats": {
+    "pace": 2,
+    "shot": 4,
+    "touch": 3,
+    "steal": 2,
+    "guard": 4
+   }
+  },
+  "lustre": {
+   "name": "LUSTRE",
+   "stats": {
+    "pace": 3,
+    "shot": 4,
+    "touch": 2,
+    "steal": 2,
+    "guard": 4
+   }
+  },
+  "violao": {
+   "name": "VIOLAO",
+   "stats": {
+    "pace": 3,
+    "shot": 1,
+    "touch": 5,
+    "steal": 3,
+    "guard": 3
+   }
+  }
+ }
+}

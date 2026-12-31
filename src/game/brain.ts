@@ -37,7 +37,7 @@ export class Brain {
     this.act = undefined;
     this.held = this.match.owner === this.me ? this.held + dt : 0;
     if (this.until <= 0) {
-      this.until = RIVALS.think * (0.8 + this.match.rng() * 0.4);
+      this.until = (this.me.side === 1 ? this.match.level.think : RIVALS.think) * (0.8 + this.match.rng() * 0.4);
       this.decide();
     }
     return this.go();
@@ -49,7 +49,7 @@ export class Brain {
     const dx = plan.x - me.x;
     const dy = plan.y - me.y;
     const near = Math.hypot(dx, dy) < 5;
-    const ease = me.side === 1 ? RIVALS.effort : 1;
+    const ease = me.side === 1 ? this.match.level.effort : 1;
     const k = near ? 0 : Math.min(1, Math.hypot(dx, dy) / 14) * ease;
     const d = Math.max(1, Math.hypot(dx, dy));
     let [ux, uy] = [dx / d, dy / d];
@@ -177,7 +177,7 @@ export class Brain {
     const home = m.homeOf(me);
     this.to(b.x + Math.sign(home - b.x) * (far > 50 ? 16 : 5), b.y, far > 70);
     if (me.wait > 0 || this.tired > 0) return;
-    const [lo, hi] = RIVALS.tries;
+    const [lo, hi] = me.side === 1 ? m.level.tries : RIVALS.tries;
     if (far < 25) {
       this.act = { do: 'poke' };
       this.rest(lo, hi);

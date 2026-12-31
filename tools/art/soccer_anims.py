@@ -207,6 +207,25 @@ def whistle(i):
     ][i]
 
 
+def cup(i):
+    """The cup over his head, up and down on his toes. The cup itself is a picture of its own."""
+    up = (0, 3.0, 5.0, 2.0)[i]
+    fold = up * 0.6
+    return dict(body_yaw=62, head_yaw=66, pitch=0, root=(0, 13.3 + up), near_foot=(1.5 + fold * 0.4, 2.4 + up * 0.9, -14 * (up > 0)), far_foot=(-1.8 - fold, 2.4 + up * 0.8, -20 * (up > 0)), stance=4.2,
+                near_arm=[(0, 23.4, 6.0), (1.0, 33.0, 13.6), (3.0, 45.5, 8.0)], far_arm=[(0, 23.4, -6.0), (1.0, 33.0, -13.6), (3.0, 45.5, -8.0)], face='grin' if i in (1, 2) else 'smile')
+
+
+def show(i):
+    """Look at that: an arm out in front of him."""
+    return dict(body_yaw=40, head_yaw=50, root=(0, 13.3 - 0.2 * i), near_foot=(2.2, 2.4, 0), far_foot=(-2.2, 2.4, 0), near_arm=[(0, 23, 6.0), (6.0, 24.0, 9.0), (14.5, 27.0 + 1.5 * i, 8.0)], far_arm=(-10, 30))
+
+
+def write(i):
+    """Leaning over a table with a pen."""
+    return dict(body_yaw=24, head_yaw=44, pitch=20, head_pitch=22, root=(-1, 13.0), near_foot=(1.6, 2.4, 0), far_foot=(-3.4, 2.4, 0), near_arm=(34 + 4 * (i % 2), 78 + 8 * (i % 2)), far_arm=(20, 70), face='smile')
+
+
+STAGE = {'cup': (4, cup, 110), 'show': (2, show, 400), 'write': (2, write, 160)}
 TURNED = ('idle', 'run', 'sprint', 'carry', 'dash', 'hold', 'trap', 'cut', 'drag', 'flick', 'shoot', 'poke')     # drawn in all five turns (cast.TURN): the rest are only ever seen from the side
 ANIMS = {   # frames, pose, milliseconds
     'idle': (4, idle, 220), 'run': (8, run, 85), 'sprint': (8, sprint, 65),

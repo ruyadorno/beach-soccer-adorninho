@@ -258,11 +258,11 @@ describe('winning it back', () => {
 
 describe('a whole match', () => {
   const play = (seed: number, seconds?: number): { m: Match; heard: MatchEvent[]; loosest: number } => {
-    const m = new Match({ people, seed, seconds, auto: true });
+    const m = new Match({ people, seed, seconds, periods: 1, auto: true });
     const heard: MatchEvent[] = [];
     let loose = 0;
     let loosest = 0;
-    for (let i = 0; i < 60 * 330 && m.phase !== 'over'; i++) {
+    for (let i = 0; i < 60 * 900 && m.phase !== 'over'; i++) {
       m.step(DT);
       heard.push(...m.take());
       loose = m.phase === 'play' && !m.owner ? loose + DT : 0;

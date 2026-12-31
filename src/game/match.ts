@@ -1,17 +1,20 @@
-import { BALL, BAR, CARRY, GOAL, KICK, MATCH, PACE, PASS, PITCH, POWER, RIVALS, STEAL } from '../tuning';
+import { BALL, BAR, CARRY, GOAL, KICK, MATCH, PACE, PASS, PENALTY, PITCH, POWER, RIVALS, STEAL } from '../tuning';
 import { type Ball, newBall, speedOf, stepBall, travel } from './ball';
 import { Brain } from './brain';
 import { type Act, Man, type Order, type Person, STILL } from './man';
 import { MOVES, TOE } from './moves';
+import { ShootOut, type Spot, aimFor, takeSpot } from './penalty';
 import { type Power, Powers, type Shot } from './powers';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
+import { Tally } from './tally';
 
-export type Phase = 'kickoff' | 'play' | 'goal' | 'foul' | 'over';
+/** `break` is between two periods, and `spot` is a penalty from being set up until it is over. */
+export type Phase = 'kickoff' | 'play' | 'goal' | 'foul' | 'break' | 'spot' | 'over';
 export type KickKind = 'shoot' | 'volley' | 'head' | 'bike' | 'flick';
 
 /** What the picture and the sound need to hear about. */
 export interface MatchEvent {
-  what: 'kick' | 'touch' | 'land' | 'board' | 'post' | 'net' | 'splash' | 'goal' | 'whistle' | 'steal' | 'slide' | 'block' | 'fall' | 'end' | 'golden' | 'lift' | 'drop' | 'take' | 'charged' | 'burn' | 'freeze' | 'super';
+  what: 'kick' | 'touch' | 'land' | 'board' | 'post' | 'net' | 'splash' | 'goal' | 'whistle' | 'steal' | 'slide' | 'block' | 'fall' | 'end' | 'golden' | 'lift' | 'drop' | 'take' | 'charged' | 'burn' | 'freeze' | 'super' | 'period' | 'penalty' | 'scored' | 'saved' | 'missed' | 'shootout';
   x: number;
   y: number;
   hard: number;
@@ -50,7 +53,11 @@ export interface MatchSetup {
   /** Adorninho first, then who plays with him, then the two rivals. */
   people: readonly [Person, Person, Person, Person];
   seed: number;
+  /** How long a period is, and how many there are. */
   seconds?: number;
+  periods?: number;
+  /** How good the rivals are at what they do, from the first round (0) to the final (3). */
+  level?: number;
   /** Let the game play Adorninho as well. */
   auto?: boolean;
   /** Adorninho and a ball, with nobody else, nothing on the sand and no clock. */
@@ -72,7 +79,14 @@ export class Match {
   /** Seconds of the match so far, waves and all, and seconds left to play. */
   t = 0;
   left: number;
+  /** Which period it is, from 1. The golden goal is one more. */
+  period = 1;
   golden = false;
+  /** A penalty being taken, and the shoot-out it belongs to, if it does. */
+  spot?: Spot;
+  shootOut?: ShootOut;
+  /** What Adorninho has done so far, for the stickers and the count at the end. */
+  readonly tally = new Tally();
   score: [number, number] = [0, 0];
   points = 0;
   /** Adorninho's power bar, from 0 to 1. While it empties he is at his best. */
@@ -88,6 +102,9 @@ export class Match {
   /** The power in the ball on its way, if there is one. */
   charged?: { shot: Shot; by: Man; at: number };
   private readonly brains: Brain[];
+  readonly level: (typeof RIVALS.rounds)[number];
+  private readonly periods: number;
+  private readonly seconds: number;
   private readonly auto: boolean;
   private readonly alone: boolean;
   private events: MatchEvent[] = [];
@@ -102,7 +119,6 @@ export class Match {
   /** A turn: his foot is on the ball and takes it round to where he will face. */
   private round?: { ux: number; uy: number; left: number };
   private heading: [number, number] = [0, 0];
-  private toKick: 0 | 1 = 0;
   private hurt?: Man;
   private ownedSince = 0;
 
@@ -113,7 +129,10 @@ export class Match {
     this.powers = new Powers(this.rng);
     this.auto = setup.auto ?? false;
     this.alone = setup.alone ?? false;
-    this.left = this.alone ? Infinity : (setup.seconds ?? MATCH.seconds);
+    this.level = RIVALS.rounds[clamp(setup.level ?? 1, 0, RIVALS.rounds.length - 1)]!;
+    this.periods = setup.periods ?? MATCH.periods;
+    this.seconds = this.alone ? Infinity : (setup.seconds ?? MATCH.seconds);
+    this.left = this.seconds;
     this.brains = this.men.map((m) => new Brain(this, m));
     this.lineUp(0);
   }
@@ -124,9 +143,14 @@ export class Match {
 
   /** True when a press is a kick and not a challenge: his side has the ball, or it is there to be struck. */
   get attacking(): boolean {
+    if (this.spot) return this.spot.shooter === this.hero;
     if (this.owner) return this.owner.side === 0;
     if (this.struck?.by === this.hero && this.t - this.struck.at < 0.5) return true;
     return this.toBall(this.hero) < 95 && !(this.struck?.by.side === 1 && speedOf(this.ball) > 170);
+  }
+
+  get lastPeriod(): boolean {
+    return this.period >= this.periods;
   }
 
   mateOf(m: Man): Man {
@@ -164,7 +188,9 @@ export class Match {
 
   /** Adorninho did something. */
   private earn(m: Man, what: Exclude<keyof typeof BAR, 'seconds' | 'stats'>): void {
-    if (m !== this.hero || this.fired) return;
+    if (m !== this.hero) return;
+    this.tally.did(what);
+    if (this.fired) return;
     this.bar = Math.min(1, this.bar + BAR[what]);
     if (this.bar < 1) return;
     m.boosts.push({ kind: 'super', left: BAR.seconds, stats: BAR.stats });
@@ -193,7 +219,6 @@ export class Match {
   }
 
   private lineUp(side: 0 | 1): void {
-    this.toKick = side;
     const mid = PITCH.length / 2;
     const kicker = this.men[side * 2]!;
     for (const m of this.men) {
@@ -241,10 +266,15 @@ export class Match {
         if (!m.acting) m.play(m.side === this.last!.side ? 'celebrate' : 'sad', MATCH.goal);
       }
       if (this.since >= MATCH.goal) {
-        if (this.golden || this.left === 0) this.finish();
+        if (this.golden || (this.left === 0 && this.period >= this.periods && this.score[0] !== this.score[1])) this.finish();
+        else if (this.left === 0) this.timeUp();
         else this.lineUp(this.last!.side === 0 ? 1 : 0);
       }
     } else if (this.phase === 'foul') this.freeKick();
+    else if (this.phase === 'break') {
+      for (const m of this.men) m.order = STILL;
+      if (this.since >= MATCH.interval) this.nextPeriod();
+    } else if (this.phase === 'spot') this.penaltyStep(dt, order);
 
     for (const m of this.men) this.challenge(m, dt);
     this.lift(dt);
@@ -264,23 +294,121 @@ export class Match {
     // A ball on its way is let finish: the whistle waits for a shot in the air.
     const flying = this.struck?.act === 'shoot' && this.t - this.struck.at < 1.2 && this.ball.z > 0;
     if (flying) return;
-    if (this.score[0] === this.score[1] && !this.golden) {
-      this.golden = true;
-      this.left = MATCH.golden;
-      this.tell('golden', 1);
-      this.tell('whistle', 1);
-      this.lineUp(this.toKick === 0 ? 1 : 0);
-      return;
+    this.swinging = this.lifting = this.early = undefined;
+    this.tell('whistle', 1);
+    if (this.period < this.periods || (this.score[0] === this.score[1] && !this.golden)) {
+      this.tell('period', this.period);
+      this.enter('break');
+    } else if (this.score[0] === this.score[1]) this.startShootOut();
+    else this.finish();
+  }
+
+  /** The two sides change ends, and the one that did not kick off last does now. */
+  private nextPeriod(): void {
+    this.period++;
+    this.golden = this.period > this.periods;
+    this.left = this.golden ? MATCH.golden : this.seconds;
+    this.powers.things = [];
+    this.face(this.men[0].way > 0 ? -1 : 1);
+    this.lineUp(this.period % 2 ? 0 : 1);
+    if (this.golden) this.tell('golden', 1);
+  }
+
+  /** Adorninho's side plays that way, and the rivals the other. */
+  private face(way: 1 | -1): void {
+    for (const m of this.men) m.way = m.side === 0 ? way : way > 0 ? -1 : 1;
+  }
+
+  // ------------------------------------------------------------------ penalties
+
+  private startShootOut(): void {
+    this.shootOut = new ShootOut(this.rng() < 0.5 ? 0 : 1);
+    this.tell('shootout', 1);
+    this.powers.things = [];
+    this.nextPenalty();
+  }
+
+  private nextPenalty(): void {
+    const s = this.shootOut!;
+    const side = s.next;
+    // They all go to the same goal, so whoever shoots plays to the right.
+    this.face(side === 0 ? 1 : -1);
+    this.setSpot(side, side === 0 ? this.men[0] : this.men[2 + (s.kicks[1].length % 2)]!);
+  }
+
+  /** Everybody to his place: Adorninho takes every penalty of his side, and is in the goal for every one against it. */
+  private setSpot(side: 0 | 1, shooter: Man): void {
+    const keeper = side === 0 ? this.men[this.men[2].stats.guard >= this.men[3].stats.guard ? 2 : 3]! : this.men[0];
+    const line = this.goalFor(shooter);
+    const { way } = shooter;
+    const aim = shooter === this.hero && !this.auto ? undefined : aimFor(this.rng);
+    let wait = 0;
+    for (const m of this.men) {
+      m.vx = m.vy = m.z = m.vz = 0;
+      m.acting = undefined;
+      m.order = STILL;
+      m.leave = m.wait = m.frozen = 0;
+      m.turn = m === keeper ? (way > 0 ? 180 : 0) : way > 0 ? 0 : 180;
+      if (m === shooter) [m.x, m.y] = [line - way * (PENALTY.from + PENALTY.runUp), PITCH.mid - (aim ? aim.shown * PENALTY.tell : 0)];
+      else if (m === keeper) [m.x, m.y] = [line - way * PENALTY.off, PITCH.mid];
+      else [m.x, m.y] = [line - way * PENALTY.others, PITCH.mid + (wait++ ? 34 : -34)];
     }
-    this.finish();
+    Object.assign(this.ball, newBall(line - way * PENALTY.from, PITCH.mid));
+    this.ball.net = undefined;
+    this.owner = undefined;
+    this.struck = this.swinging = this.lifting = this.early = this.asked = this.charged = this.round = undefined;
+    this.trying.clear();
+    this.spot = { side, shooter, keeper, aim, state: 'ready', at: 0, dive: 0, dived: 0, guess: 0 };
+    this.enter('spot');
+    this.tell('penalty', side, shooter, undefined, { by: shooter });
+  }
+
+  private penaltyStep(dt: number, order: Order): void {
+    const s = this.spot!;
+    const kick = takeSpot(this, s, dt, order, this.auto);
+    if (kick) this.startKick(s.shooter, kick, 'shoot');
+    if (s.state !== 'done' || s.at < PENALTY.after) return;
+    this.spot = undefined;
+    const out = this.shootOut;
+    if (!out) {
+      // It was in the run of play, and did not go in: whoever kept it out plays on.
+      const k = s.keeper;
+      k.acting = undefined;
+      Object.assign(this.ball, newBall(k.x + k.way * CARRY.lead, k.y));
+      this.give(k);
+      for (const r of this.rivalsOf(k)) r.wait = Math.max(r.wait, 0.9);
+      return this.enter('play');
+    }
+    if (out.winner === undefined) this.nextPenalty();
+    else this.finish();
+  }
+
+  /** How a penalty ended. */
+  settle(how: 'scored' | 'saved' | 'missed'): void {
+    const s = this.spot!;
+    s.state = 'done';
+    s.at = 0;
+    this.shootOut?.took(s.side, how === 'scored');
+    if (how === 'saved' && s.keeper === this.hero) this.tally.penaltiesSaved++;
+    this.tell(how, s.side, this.ball, undefined, { by: how === 'saved' ? s.keeper : s.shooter });
+    if (how === 'scored' && !this.shootOut) {
+      this.spot = undefined;
+      return this.goal(this.ball.net!);
+    }
+    for (const m of this.men) if (!m.held || m === s.keeper) m.play((m.side === s.side) === (how === 'scored') ? 'celebrate' : 'sad', PENALTY.after);
+  }
+
+  /** Who has won, by goals or by penalties. */
+  get winner(): 0 | 1 | undefined {
+    const [us, them] = this.score;
+    return us > them ? 0 : us < them ? 1 : this.shootOut?.winner;
   }
 
   private finish(): void {
     if (this.score[0] - this.score[1] >= 2) this.points += MATCH.points.clear;
     for (const m of this.men) {
       m.order = STILL;
-      const won = this.score[m.side] - this.score[1 - m.side]!;
-      if (won !== 0) m.play(won > 0 ? 'celebrate' : 'sad', 60);
+      if (this.winner !== undefined) m.play(m.side === this.winner ? 'celebrate' : 'sad', 60);
     }
     this.enter('over');
     this.tell('whistle', 2);
@@ -423,7 +551,7 @@ export class Match {
       const atGoal = kind === 'bike' || m.face === m.way;
       const skill = 1 + (shot - 4) * KICK.perPoint;
       const pace = lerp(KICK.slow, KICK.fast, act.power) * skill * KICK.air[kind === 'flick' ? 'shoot' : kind] * (shotIn ? POWER[shotIn].pace : 1);
-      const stray = either(this.rng) * KICK.stray * Math.max(0.2, 1 + (4 - shot) * 0.2) * (0.5 + act.power) * clamp(away / 150, 0.5, 2) * (m.side === 1 ? RIVALS.stray : 1) * (act.special ? KICK.wild : 1);
+      const stray = either(this.rng) * KICK.stray * Math.max(0.2, 1 + (4 - shot) * 0.2) * (0.5 + act.power) * clamp(away / 150, 0.5, 2) * (m.side === 1 ? this.level.stray : 1) * (act.special ? KICK.wild : 1) * (this.spot ? PENALTY.stray : 1);
       const dx = atGoal ? line - b.x : m.face * 200;
       const dy = atGoal ? PITCH.mid + act.tilt * 15 + stray - b.y : act.tilt * 60 + stray;
       const far = Math.hypot(dx, dy);
@@ -452,6 +580,7 @@ export class Match {
     this.struck = { by: m, kind, at: this.t, act: act.do };
     this.earn(m, act.special && act.do === 'pass' ? 'lob' : kind === 'bike' ? 'bike' : act.special ? 'volley' : kind === 'volley' || kind === 'head' ? 'air' : act.do);
     this.asked = undefined;
+    this.tally.kick(m, act.do, this.t);
     this.tell('kick', act.do === 'shoot' ? act.power : 0.2, b, kind);
     if (this.charged) this.tell('charged', 1, b, kind, { shot: this.charged.shot, by: m });
   }
@@ -529,6 +658,7 @@ export class Match {
     if (c.done || c.at < s.from || this.phase !== 'play') return;
     if (!b.net && this.toBall(m) < s.reach + extra && b.z < 18) {
       c.done = true;
+      if (m === this.hero && victim) this.tally.slides++;
       if (victim && Math.hypot(victim.x - m.x, victim.y - m.y) < 18) victim.play('fall', 0.15);
       this.win(m, victim, 0.25);
       return;
@@ -575,6 +705,9 @@ export class Match {
   /** The one who was brought down takes it, and the others give him room. */
   private freeKick(): void {
     const h = this.hurt!;
+    // Brought down in front of the goal he was playing at: that is a penalty.
+    const box = (this.goalFor(h) - h.x) * h.way < PITCH.area;
+    if (box && this.since >= MATCH.foul) return this.setSpot(h.side, h.side === 0 ? this.hero : h);
     for (const m of this.men) {
       const near = Math.hypot(m.x - h.x, m.y - h.y) < MATCH.room;
       m.order = m.side !== h.side && near && !m.held ? { ...STILL, mx: Math.sign(m.x - h.x) || -m.way, my: 0 } : STILL;
@@ -594,6 +727,7 @@ export class Match {
 
   private give(m: Man): void {
     this.owner = m;
+    this.tally.got(m, this.t);
     this.ownedSince = this.t;
     this.phaseT = 1;
     this.touches = 0;
@@ -606,10 +740,14 @@ export class Match {
     const b = this.ball;
     const s = this.struck;
     if (!this.owner && s && this.t - s.at < KICK.bend && s.by.order.bend) b.vy += s.by.order.bend * KICK.curl * dt;
-    for (const e of stepBall(b, dt, this.t, this.rng)) this.tell(e.what, e.hard);
+    for (const e of stepBall(b, dt, this.t, this.rng)) {
+      this.tell(e.what, e.hard);
+      if (e.what === 'board') this.tally.board = this.t;
+    }
     const c = this.charged;
     if (c && !b.net && (this.t - c.at > POWER[c.shot].lasts || speedOf(b) < POWER.dead)) this.charged = undefined;
     if (b.net && this.phase === 'play') return this.goal(b.net);
+    this.tally.ball(this, dt);
     if (this.owner) this.carry(this.owner, dt);
   }
 
@@ -801,6 +939,7 @@ export class Match {
     const kind = this.struck?.kind ?? 'shoot';
     this.last = { side, by, kind, own: by.side !== side, shot: this.charged?.shot };
     this.score[side]++;
+    this.tally.goal(this);
     if (by.side === side) this.earn(by, 'goal');
     if (side === 0) this.points += MATCH.points.goal + (kind === 'volley' || kind === 'head' || kind === 'bike' ? MATCH.points.air : 0);
     this.owner = undefined;

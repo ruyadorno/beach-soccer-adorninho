@@ -19,12 +19,19 @@ def rgb(h, k=1.0):
     return tuple(min(255, int(int(h[i:i + 2], 16) * k)) for i in (0, 2, 4)) + (255,)
 
 
+# A stand in no colours yet, as the people are (code_kit.py): the shirts of the two clubs, ours and theirs. The game
+# dyes them, and washes them as `strip` washes the rest.
+MARKS = [('#01fe03', '#03fe05'), ('#05fe07', '#07fe09')]
+
+
 def fan(d, x, y, seed, t, mood, colours):
     """One person: x is the middle of the chair, y the row his shoulders end on. t counts fifths of a second."""
     r = random.Random(seed * 7919 + 13)
     sk, sk2 = [rgb(c) for c in SKIN[r.randrange(6)]]
     hr, hl = [rgb(c) for c in HAIR[r.randrange(8)]]
     club = bool(colours) and r.random() < 0.6
+    if club and colours == 'coded':
+        colours = MARKS[0 if random.Random(seed * 31 + 5).random() < 0.55 else 1]
     a = colours[0] if club else r.choice(SHIRTS)
     b = colours[1] if club and len(colours) > 1 else a
     style = r.choice(('short', 'short', 'long', 'curly', 'afro', 'bun', 'cap', 'cap', 'hat', 'bald', 'pony', 'band'))
@@ -144,6 +151,10 @@ def aisle(x):
 HEAD = 9                        # the back row's heads stand out this much over the top of the stand
 
 
+# From which row down, and how much of the blue: each row of seats has its own.
+WASHES = ((0, HOW + 0.10), (HEAD + TOP + ROW - 4, HOW + 0.03), (HEAD + TOP + 2 * ROW - 4, HOW - 0.04))
+
+
 def strip(width, height, crowd, t, colours=(), mood=''):
     """The stand with as many people as have come: crowd goes from 0 to 1. Its first HEAD rows are sky."""
     im = Image.new('RGBA', (width, height + HEAD), (0, 0, 0, 0))
@@ -157,11 +168,26 @@ def strip(width, height, crowd, t, colours=(), mood=''):
             if r.random() > crowd or aisle(x) and (crowd < 0.95 or r.random() < 0.5):
                 continue
             fan(d, x + SEAT // 2, HEAD + TOP + k * ROW + ROW - 3, seed, t, mood, colours)
+    marks = {}
+    if colours == 'coded':
+        import numpy as np
+        px = np.array(im)
+        for side, pair in enumerate(MARKS):
+            for k, c in enumerate((rgb(pair[0]), rgb(pair[0], 0.74), rgb(pair[1]))):
+                marks[side * 3 + k] = (px == np.array(c)).all(-1)
     # washed: everything toward the blue of the sky, the back row most of all
     out = im.copy()
-    for a, how in ((0, HOW + 0.10), (HEAD + TOP + ROW - 4, HOW + 0.03), (HEAD + TOP + 2 * ROW - 4, HOW - 0.04)):
+    for a, how in WASHES:
         part = im.crop((0, a, width, im.height))
         flat = Image.blend(part.convert('RGB'), Image.new('RGB', part.size, WASH), how).convert('RGBA')
         flat.putalpha(part.getchannel('A'))
         out.paste(flat, (0, a))
+    if marks:
+        px = np.array(out)
+        for m, on in marks.items():
+            for zone, y in enumerate(WASHES):
+                here = on.copy()
+                here[:y[0]] = False
+                px[here] = (m * 3 + zone, 60, 255, 255)
+        out = Image.fromarray(px, 'RGBA')
     return out

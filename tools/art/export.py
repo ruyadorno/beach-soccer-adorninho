@@ -14,6 +14,10 @@ import sys
 from PIL import Image, ImageDraw
 
 import cast
+import clubs
+import code_kit
+import figure
+import people
 import ads
 import crests
 import crowd
@@ -27,9 +31,14 @@ OUT = os.path.join(cast.HERE, '..', '..', 'public', 'assets')
 OFF = 200                                   # sand painted beyond each goal line
 WIDE = A.LENGTH + 2 * OFF
 COLS = 16
-# The two clubs and four people of the proof of concept, and the referee.
-PLAYERS = (('adorninho', 'vultures'), ('tranca', 'vultures'), ('menina', 'porks'), ('jamanta', 'porks'), ('apito', ''))
-SHARE = 0.55
+# How full the stand is in each round: CUP.seats in src/tuning.ts.
+SEATS = (0.13, 0.40, 0.72, 1.0)
+EVERYBODY = ['adorninho'] + people.ORDER
+# The small sheet of everybody, for the screens around the matches: a row a person, and what is in it.
+EXTRAS = [('idle@df', i) for i in range(4)] + [('celebrate', i) for i in range(6)] + [('sad', i) for i in range(2)]
+# Adorninho in his own shirt, before the cup.
+STORY = (('idle', ('', '@df', '@f', '@db', '@b')), ('run', ('',)), ('carry', ('',)), ('hold', ('',)), ('flick', ('',)), ('head', ('',)), ('chest', ('',)), ('volley', ('',)), ('bike', ('',)),
+         ('celebrate', ('',)), ('show', ('',)), ('write', ('',)))
 
 
 def save(im, *path):
@@ -49,20 +58,68 @@ def layout(table):
     return out, at
 
 
-def export_people():
-    sheets = {}
-    for who, club in PLAYERS:
-        table = cast.SA.REF_ANIMS if who == 'apito' else cast.SA.ANIMS
-        where, total = layout(table)
-        jobs = [(who, club, a, i) for a, m in where.items() for i in range(m['n'])]
+def paste(jobs, dress=lambda im: im, cols=COLS):
+    im = Image.new('RGBA', (cast.W * cols, cast.H * -(-len(jobs) // cols)))
+    for k, j in enumerate(jobs):
+        im.paste(dress(cast.frame(*j)), (k % cols * cast.W, k // cols * cast.H))
+    return im
+
+
+def export_people(only=None):
+    """A sheet a person, in no colours yet. The regions a sheet names go beside it in people.json."""
+    rows = [code_kit.SHORTS]
+    dress = lambda im: code_kit.pack(im, rows)   # noqa: E731
+    where, total = layout(cast.SA.ANIMS)
+    stage, more = layout(cast.SA.STAGE)
+    ref, _ = layout(cast.SA.REF_ANIMS)
+    for who in EVERYBODY:
+        jobs = [(who, 'coded', a, i) for a, m in where.items() for i in range(m['n'])]
+        if who == 'adorninho':
+            jobs += [(who, 'coded', a, i) for a, m in stage.items() for i in range(m['n'])]
         cast.warm(jobs)
-        im = Image.new('RGBA', (cast.W * COLS, cast.H * -(-total // COLS)))
-        for k, j in enumerate(jobs):
-            im.paste(cast.frame(*j), (k % COLS * cast.W, k // COLS * cast.H))
-        save(im, 'sprites', who + '.png')
-        sheets['referee' if who == 'apito' else 'player'] = where
-    with open(os.path.join(OUT, 'sprites', 'people.json'), 'w') as f:
-        json.dump(dict(w=cast.W, h=cast.H, feet=cast.FEET, cols=COLS, **sheets), f, indent=1)
+        save(paste(jobs, dress), 'people', who + '.png')
+    save(paste([(who, 'coded', a, i) for who in EVERYBODY for a, i in EXTRAS], dress, len(EXTRAS)), 'people', 'everybody.png')
+    save(paste([('apito', '', a, i) for a, m in ref.items() for i in range(m['n'])]), 'people', 'apito.png')
+    own, at = {}, 0
+    jobs = []
+    for a, turns in STORY:
+        n, _, ms = (cast.SA.STAGE if a in cast.SA.STAGE else cast.SA.ANIMS)[a]
+        for t in turns:
+            own[a + t] = dict(at=len(jobs), n=n, ms=ms)
+            jobs += [('adorninho', 'aloha', a + t, i) for i in range(n)]
+    cast.warm(jobs)
+    save(paste(jobs), 'people', 'own.png')
+    for m in stage.values():
+        m['at'] += total
+    n = len(figure.PATTERNS)
+    regions = ['s' if r == code_kit.SHORTS else ''.join(str(code_kit.letter(r, p, n)) for p in range(n)) for r in rows]
+    assert len(regions) < 256
+    with open(os.path.join(OUT, 'people', 'people.json'), 'w') as f:
+        json.dump(dict(w=cast.W, h=cast.H, feet=cast.FEET, cols=COLS, player=where, stage=stage, referee=ref, own=own,
+                       everybody=dict(order=EVERYBODY, cols=len(EXTRAS), idle=0, celebrate=4, sad=10), regions=regions), f, separators=(',', ':'))
+    print(len(regions), 'regions')
+
+
+def export_data():
+    """What the game needs to know of the clubs and the people that is decided here."""
+    def wear(k):
+        return dict(pattern=figure.PATTERNS.index(k['pattern']), tones=[k['mats'][m] for m in ('jA', 'jB', 'jC', 'sh')])
+    solid = {'white': '#ffffff', 'black': '#2a2a3a'}
+    out = dict(
+        patterns=list(figure.PATTERNS),
+        # For each band of light: the tone in a colour of the first kind, and of the second (code_kit.GAMMA).
+        bands=[[code_kit.tone(b, 1.0), code_kit.tone(b, 0.85)] for b in range(len(code_kit.CUTS) + 1)],
+        wash=dict(blue=list(crowd.WASH), how=[h for _, h in crowd.WASHES]),
+        clubs={k: dict(code=c['code'], stand=[solid.get(c[q], c[q]) for q in 'ab'], kits=[wear(clubs.kit(k)), wear(clubs.kit(k, True))]) for k, c in clubs.CLUBS.items()},
+        people={k: dict(name=v[0], stats=dict(zip(('pace', 'shot', 'touch', 'steal', 'guard'), v[2]))) for k, v in {'adorninho': people.HERO, **people.PEOPLE}.items()})
+    with open(os.path.join(cast.HERE, '..', '..', 'src', 'game', 'wardrobe.json'), 'w') as f:
+        json.dump(out, f, indent=1)
+    big, mid, small = (Image.new('RGBA', (n * 16, n)) for n in (44, 30, 15))
+    for i, k in enumerate(clubs.ORDER):
+        for im, n in ((big, 44), (mid, 30), (small, 15)):
+            im.paste(crests.crest(k, n), (n * i, 0))
+    for im in (big, mid, small):
+        save(im, 'sprites', 'crests-%d.png' % im.height)
 
 
 def export_arena():
@@ -74,12 +131,13 @@ def export_arena():
         S.end_boards(part, x)
         lines.paste(part, (x + OFF, 0))
     save(lines, 'scenery', 'lines.png')
-    sky = Image.new('RGBA', (540, A.STAND_TOP + 2))
-    for x in range(0, 540, 180):
-        part = Image.new('RGBA', (A.V, A.V))
-        A.sky(part, x / 0.5, 0.35, 'noon')
-        sky.paste(part.crop((0, 0, 180, sky.height)), (x, 0))
-    save(sky.convert('RGB'), 'scenery', 'sky.png')
+    for mood in ('noon', 'sunset', 'night'):
+        sky = Image.new('RGBA', (540, A.STAND_TOP + 2))
+        for x in range(0, 540, 180):
+            part = Image.new('RGBA', (A.V, A.V))
+            A.sky(part, x / 0.5, 0.35, mood)
+            sky.paste(part.crop((0, 0, 180, sky.height)), (x, 0))
+        save(sky.convert('RGB'), 'scenery', 'sky-%s.png' % mood)
     # The goals: 80 pixels by 104 with the foot of the goal line's middle at GOAL_X, row by row for how the net bulges.
     pushes = [(0, 0.5)] + [(d, u) for u in (0.2, 0.5, 0.8) for d in (4, 9, 14)]
     for side in ('left', 'right'):
@@ -112,14 +170,14 @@ def export_ads():
 
 
 def export_crowd():
-    colours = screens.PALETTE['vultures'] + screens.PALETTE['porks']
-    for name, mood in (('crowd', ''), ('crowd-goal', 'goal')):
-        strips = [A.stand_strip(WIDE, SHARE, f, colours, mood) for f in range(12)]
-        im = Image.new('RGBA', (WIDE, strips[0].height * 12))
-        for f, s in enumerate(strips):
-            im.paste(s, (0, f * s.height))
-        save(im, 'scenery', name + '.png')
-        print('a strip is', strips[0].size, 'and starts', A.STAND_TOP - crowd.HEAD)
+    for k, share in enumerate(SEATS):
+        for name, mood in (('crowd', ''), ('crowd-goal', 'goal')):
+            strips = [crowd.strip(WIDE, A.BOARD_TOP - A.STAND_TOP + 1, share, f, 'coded', mood) for f in range(12)]
+            im = Image.new('RGBA', (WIDE, strips[0].height * 12))
+            for f, s in enumerate(strips):
+                im.paste(s, (0, f * s.height))
+            save(im, 'scenery', '%s-%d.png' % (name, k))
+            print('a strip is', strips[0].size, 'and starts', A.STAND_TOP - crowd.HEAD)
 
 
 def export_bits():
@@ -138,9 +196,6 @@ def export_bits():
         sh = Image.new('RGBA', (w + 2, max(5, int(w * 0.32) + 3)))
         A.shadow(sh, sh.width / 2, sh.height / 2, w, 255)
         save(sh, 'sprites', 'shadow-%d.png' % w)
-    for k in ('vultures', 'porks'):
-        save(crests.crest(k, 15), 'sprites', 'crest-%s.png' % k)
-        save(crests.crest(k, 44), 'sprites', 'crest-big-%s.png' % k)
     for lang in ('en', 'pt', 'fr'):
         save(screens.script_logo(*screens.NAMES[lang]), 'scenery', 'title-%s.png' % lang)
 
@@ -206,5 +261,5 @@ def export_things():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ('arena', 'ads', 'crowd', 'bits', 'things', 'people'):
+    for n in sys.argv[1:] or ('data', 'arena', 'ads', 'crowd', 'bits', 'things', 'people'):
         globals()['export_' + n]()
