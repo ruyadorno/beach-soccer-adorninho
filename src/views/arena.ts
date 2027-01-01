@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { VIEW } from '../config';
-import { seaEdge } from '../game/sea';
+import { Sea } from './seaShader';
 import { BOARDS, type Board } from '../game/squads';
-import { PITCH, SEA } from '../tuning';
+import { PITCH } from '../tuning';
 import { SCENERY } from './scenery';
 
 /** The light of the day. The last matches are played at sunset and at night. */
@@ -23,11 +23,7 @@ export class Arena {
   private readonly fixed: Array<{ obj: Phaser.GameObjects.Image; x: number }> = [];
   private readonly nets: Record<'left' | 'right', Phaser.GameObjects.Sprite>;
   private readonly flags: Array<{ s: Phaser.GameObjects.Sprite; x: number; row: number }> = [];
-  private readonly sea: Phaser.Textures.CanvasTexture;
-  private readonly waves: Phaser.GameObjects.Image;
-  private readonly pixels: ImageData;
-  /** When the sea was last painted, and from where along the pitch. */
-  private seaDrawn = { step: -1, x0: 0 };
+  private readonly sea: Sea;
   private bulge?: { side: 'left' | 'right'; row: number; at: number };
 
   constructor(
@@ -60,17 +56,8 @@ export class Arena {
       const y = PITCH.back + 4;
       this.flags.push({ s: scene.add.sprite(0, y, 'flags', row * 3).setOrigin(2 / 16, 22 / 24).setDepth(DEPTH.play + PITCH.back + 3), x: x + lean(y), row });
     }
-    // One canvas for as long as the page lives, kept where the processor can reach it.
-    if (!scene.textures.exists('sea')) {
-      const canvas = document.createElement('canvas');
-      canvas.width = VIEW + 2 * SPARE;
-      canvas.height = VIEW - SEA_TOP;
-      canvas.getContext('2d', { willReadFrequently: true });
-      scene.textures.addCanvas('sea', canvas);
-    }
-    this.sea = scene.textures.get('sea') as Phaser.Textures.CanvasTexture;
-    this.pixels = this.sea.context.createImageData(this.sea.width, this.sea.height);
-    this.waves = scene.add.image(0, SEA_TOP, 'sea').setOrigin(0, 0).setDepth(DEPTH.sea);
+    this.sea = new Sea(scene);
+    this.sea.quad.setDepth(DEPTH.sea);
     if (mood !== 'noon') light(scene, mood);
   }
 
@@ -104,71 +91,8 @@ export class Arena {
       const push = b ? Math.min(3, Math.round(3.4 * Math.exp(-(t - b.at) * 1.7))) : 0;
       this.nets[side].setFrame(push > 0 && b ? 1 + b.row * 3 + push - 1 : 0);
     }
-    this.paintSea(cam, t);
+    this.sea.look(cam, t);
   }
-
-  /**
-   * The sea, a pixel at a time and fifteen times a second, as `tools/art/pitch.py` paints it. Every
-   * painting is a picture sent to the graphics chip, and a phone pays for each, so it is painted a
-   * little wider than the view and slides with it in between.
-   */
-  private paintSea(cam: number, t: number): void {
-    const step = Math.floor(t * 15);
-    const at = Math.floor(cam);
-    const off = this.seaDrawn.x0 - at;
-    if (step === this.seaDrawn.step && off <= 0 && off >= -2 * SPARE) {
-      this.waves.x = off;
-      return;
-    }
-    const x0 = at - SPARE;
-    this.seaDrawn = { step, x0 };
-    this.waves.x = -SPARE;
-    const { data, width, height } = this.pixels;
-    data.fill(0);
-    const put = (x: number, y: number, r: number, g: number, b: number, a: number): void => {
-      const i = ((y - SEA_TOP) * width + x) * 4;
-      data[i] = r;
-      data[i + 1] = g;
-      data[i + 2] = b;
-      data[i + 3] = a * 255;
-    };
-    const twinkle = Math.floor(t * 3);
-    for (let x = 0; x < width; x++) {
-      const xw = x + x0;
-      const e = seaEdge(xw, t);
-      const ei = Math.round(e);
-      const wet = Math.floor(SEA.rest - SEA.reach - 1 + 2.4 * Math.sin(xw / 31) + 1.3 * Math.sin(xw / 12));
-      for (let y = Math.max(SEA_TOP, wet); y < Math.min(VIEW, ei); y++) {
-        if (y === wet) put(x, y, 232, 214, 180, 0.7);
-        else put(x, y, 200, 156, 96, 0.55);
-      }
-      const next = SEA.rest + 10 + 1.6 * Math.sin(xw / 25 + t) - ((t / SEA.period) % 1) * 7;
-      for (let y = Math.max(SEA_TOP, ei); y < SEA_TOP + height; y++) {
-        const d = y - e;
-        const crest = y > ei + 5 && y >= Math.floor(next) && y < Math.floor(next) + 3;
-        if (d < 2.2 || (crest && y < next + 1.6)) put(x, y, 255, 255, 255, 1);
-        else if (d > 3 && d < 24 && hash(Math.floor(xw / 3), y >> 1, twinkle) < 0.16 - d * 0.004) put(x, y, 226, 246, 250, 0.95);
-        else if (crest) put(x, y, 120, 214, 222, 1);
-        else if (d < 7) put(x, y, 140, 232, 224, 0.72);
-        else {
-          const q = Math.min(1, (d - 7) / 16);
-          put(x, y, 44 - 24 * q, 180 - 48 * q, 216 - 16 * q, 0.94);
-        }
-      }
-    }
-    this.sea.context.putImageData(this.pixels, 0, 0);
-    this.sea.refresh();
-  }
-}
-
-const SEA_TOP = 200;
-/** How much more of the sea than the view is painted at each side. */
-const SPARE = 16;
-
-function hash(a: number, b: number, c: number): number {
-  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647 ^ 0x5bd1e995)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 /**

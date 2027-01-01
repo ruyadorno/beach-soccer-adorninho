@@ -57,7 +57,11 @@ A cup is kept between matches, and a match while it is played: leave in the midd
 
 ### Who plays how
 
-Adorninho's teammate and the two rivals each get one of eight ways to play, drawn again at every match and never the same twice in one: treasure hunter, striker, wall, cannon, playmaker, ball hog, bulldog and acrobat. It is over their heads when a period begins, and the tips say what each one does. A way to play changes what somebody chooses to do, not how good they are at it (`STYLES` in `src/tuning.ts`, `src/game/styles.ts`).
+Adorninho's teammate and the two rivals each get one of eight ways to play, drawn again at every match and never the same twice in one: treasure hunter, striker, wall, cannon, playmaker, ball hog, bulldog and acrobat. The tips say what each one does, and nothing in a match says who got which. A way to play changes what somebody chooses to do, not how good they are at it (`STYLES` in `src/tuning.ts`, `src/game/styles.ts`).
+
+### On a phone
+
+An iPhone closes a page that asks too much of it, and says nothing. So the sea is drawn by the graphics chip (`src/views/seaShader.ts`) and not painted and sent to it, and the game notes down every two seconds that it is alive (`src/game/diary.ts`). Add `?report` to the address to see how the last visits ended: one that is `CUT SHORT` was closed by the phone. The notes stay on the device.
 
 ### On the home screen
 

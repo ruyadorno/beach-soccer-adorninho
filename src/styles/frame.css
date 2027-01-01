@@ -736,3 +736,21 @@ button {
   font-size: 0.72em;
   line-height: 1.6;
 }
+
+/* ---------- the diary of the last visits, for whoever asks with ?report ---------- */
+
+#report {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  margin: 0;
+  padding: 24px 18px;
+  overflow: auto;
+  background: #120c24;
+  color: #fff;
+  font: 13px/1.5 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}

@@ -171,5 +171,5 @@ export function sfx(name: SfxName): void {
     waiting.keep(name, performance.now());
     return;
   }
-  EFFECTS[name]();
+  if (!audio.silent) EFFECTS[name]();
 }

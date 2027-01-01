@@ -118,6 +118,11 @@ class AudioEngine {
     return this.ctx !== undefined && this.ctx.state === 'running';
   }
 
+  /** Nobody hears anything, so nothing needs to be made. */
+  get silent(): boolean {
+    return !this.soundOn;
+  }
+
   setSound(on: boolean): void {
     this.soundOn = on;
     this.apply();

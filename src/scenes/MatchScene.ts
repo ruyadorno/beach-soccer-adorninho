@@ -33,7 +33,6 @@ import { Figure } from '../views/people';
 import { Holder } from '../views/holder';
 import { Sandstorm } from '../views/sandstorm';
 import { Banner } from '../views/banner';
-import { Tags } from '../views/tags';
 import { Things } from '../views/things';
 import { StickerToast } from '../views/stickerToast';
 import { INK, Layer, powerBar } from '../views/ui';
@@ -45,8 +44,6 @@ const STEP = 1 / 120;
 /** How wide the score is in the corner: room for ten goals and more on each side. */
 const BOARD = 120;
 
-/** How long the players' ways stay over their heads once a period has begun. */
-const TAGS = 2.5;
 /** Where the big words and the ones under them are. */
 const SAID = { big: 30, small: 50 };
 
@@ -110,9 +107,6 @@ export class MatchScene extends Phaser.Scene {
   private toast!: StickerToast;
   private earned = 0;
   private styles!: Styles;
-  private tags!: Tags;
-  /** Seconds they are still shown for. */
-  private tagsFor = 0;
   private order: Order = STILL;
   private spots!: Phaser.GameObjects.Graphics;
   private hints: Partial<Record<'shoot' | 'save', Layer>> = {};
@@ -186,7 +180,6 @@ export class MatchScene extends Phaser.Scene {
     this.sand = new Sandstorm(this);
     this.things = new Things(this);
     this.banner = new Banner(this);
-    this.tags = new Tags(this, [undefined, ...(this.practice ? this.styles.slice(0, 1) : this.styles)]);
     this.holder = new Holder(this);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
     this.wake = this.add.graphics();
@@ -564,9 +557,6 @@ export class MatchScene extends Phaser.Scene {
     this.sand.update(flow, cam);
     this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');
     this.things.update(flow, t, cam, this.shown.things, men);
-    // Time enough to read them: the kick-off, and the first seconds of play after it.
-    this.tagsFor = m.phase === 'kickoff' && (m.t <= MATCH.kickoff || this.changed) ? TAGS : this.tagsFor - dt;
-    this.tags.update(cam, men, live && this.tagsFor > 0 && (m.phase === 'kickoff' || m.phase === 'play'));
     powerBar(this.bar.clear(), 3, 21, BOARD, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);
@@ -751,6 +741,12 @@ export class MatchScene extends Phaser.Scene {
   /** True while the clock runs, so that looking away pauses it. */
   get playing(): boolean {
     return this.match !== undefined && this.match.phase !== 'over';
+  }
+
+  /** For the diary: the period, the clock and what is going on. */
+  get whereabouts(): string {
+    const m = this.match;
+    return m ? `Match, period ${m.period}, ${Math.ceil(Number.isFinite(m.left) ? m.left : 0)} s left, ${this.replay ? 'replay' : m.phase}` : 'Match';
   }
 
   get practising(): boolean {

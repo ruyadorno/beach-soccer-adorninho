@@ -22,6 +22,7 @@ import { TipsScene } from './scenes/TipsScene';
 import { TitleScene } from './scenes/TitleScene';
 import { storage } from './storage';
 import { STR } from './strings';
+import { keepDiary } from './ui/diary';
 import { setupFrame } from './ui/frame';
 import { setupInstall } from './ui/install';
 import { setupOverlay } from './ui/overlay';
@@ -79,6 +80,13 @@ for (const b of [frame.pause, frame.options, frame.sound]) b.addEventListener('c
 const matchUp = (): MatchScene | undefined => (game.scene.isActive('Match') || game.scene.isPaused('Match') ? (game.scene.getScene('Match') as MatchScene) : undefined);
 // A match that is over stays over: it cannot be started again from the menu.
 app.inMatch = () => matchUp()?.playing ?? false;
+
+game.events.once('ready', () =>
+  keepDiary(game, () => {
+    const m = matchUp();
+    return { text: m ? m.whereabouts : game.scene.getScenes(true).map((s) => s.scene.key).join(' '), playing: m?.playing ?? false };
+  }),
+);
 
 const sync = (): void => {
   frame.setPauseIcon(app.paused);

@@ -38,7 +38,7 @@ export const EN = {
     crab: 'CRAB: IT PINCHES. AVOID!',
     jelly: 'JELLYFISH: IT STINGS. AVOID!',
   },
-  /** How those the game plays like to play (src/game/styles.ts): the name over their heads, and a line in the tips. */
+  /** How those the game plays like to play (src/game/styles.ts): a name and a line in the tips. */
   styles: {
     title: 'WHO IS WHO',
     note: 'DRAWN AGAIN AT EVERY MATCH',

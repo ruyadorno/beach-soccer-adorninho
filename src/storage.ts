@@ -1,3 +1,4 @@
+import { type Visit, cleanVisits } from './game/diary';
 import { type Cup, readCup } from './game/cup';
 import { type ScoreEntry, cleanBoard } from './game/leaderboard';
 import type { Dare } from './game/share';
@@ -86,6 +87,10 @@ export const storage = {
     return typeof v === 'object' && v !== null ? (v as { club?: string; mate?: string }) : {};
   },
   savePick: (club: string, mate: string): void => write('pick', { club, mate }),
+
+  /** How the last visits went (`src/game/diary.ts`). */
+  visits: (): Visit[] => cleanVisits(read('visits')),
+  saveVisits: (v: readonly Visit[]): void => write('visits', v),
 
   board: (): ScoreEntry[] => cleanBoard(read('board')),
   saveBoard: (board: readonly ScoreEntry[]): void => write('board', board),
