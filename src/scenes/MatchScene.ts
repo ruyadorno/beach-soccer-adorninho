@@ -42,6 +42,9 @@ import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf, tidy } from 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
 
+/** How wide the score is in the corner: room for ten goals and more on each side. */
+const BOARD = 120;
+
 /** How long the players' ways stay over their heads once a period has begun. */
 const TAGS = 2.5;
 /** Where the big words and the ones under them are. */
@@ -200,13 +203,13 @@ export class MatchScene extends Phaser.Scene {
     this.hints = {};
 
     this.ui = new Layer(this);
-    this.ui.panel(3, 3, 108, 17, 0.84);
+    this.ui.panel(3, 3, BOARD, 17, 0.84);
     this.ui.add(crest(this, this.clubs[0], 15, 5, 4));
-    if (!this.practice) this.ui.add(crest(this, this.clubs[1], 15, 94, 4));
+    if (!this.practice) this.ui.add(crest(this, this.clubs[1], 15, BOARD - 14, 4));
     this.ui.text(23, 9, codeOf(this.clubs[0]), INK.white, 'tiny', 0);
-    if (!this.practice) this.ui.text(77, 9, codeOf(this.clubs[1]), INK.white, 'tiny', 0);
+    if (!this.practice) this.ui.text(BOARD - 31, 9, codeOf(this.clubs[1]), INK.white, 'tiny', 0);
     this.bar = this.ui.add(this.add.graphics());
-    this.goals = this.ui.text(57, 8, '0-0', INK.yellow);
+    this.goals = this.ui.text(3 + BOARD / 2, 8, '0-0', INK.yellow);
     this.big = this.ui.text(VIEW / 2, SAID.big, '', INK.yellow).setScale(2);
     this.small = this.ui.text(VIEW / 2, SAID.small, '', INK.white);
     this.spots = this.ui.add(this.add.graphics());
@@ -470,6 +473,7 @@ export class MatchScene extends Phaser.Scene {
     const { score } = this.match;
     this.tell();
     this.goals.setText(`${score[0]}-${score[1]}`);
+    this.goals.x = Math.round(3 + (BOARD - this.goals.width) / 2);
   }
 
   /** What the frame says: the points of the whole cup, and this match. */
@@ -563,7 +567,7 @@ export class MatchScene extends Phaser.Scene {
     // Time enough to read them: the kick-off, and the first seconds of play after it.
     this.tagsFor = m.phase === 'kickoff' && (m.t <= MATCH.kickoff || this.changed) ? TAGS : this.tagsFor - dt;
     this.tags.update(cam, men, live && this.tagsFor > 0 && (m.phase === 'kickoff' || m.phase === 'play'));
-    powerBar(this.bar.clear(), 3, 21, 108, m.bar, m.fired ? m.t : 0);
+    powerBar(this.bar.clear(), 3, 21, BOARD, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);
     if (m.phase === 'over' || m.phase === 'spot' || m.phase === 'break') this.holder.hide();
@@ -632,7 +636,7 @@ export class MatchScene extends Phaser.Scene {
       // The last ones are the ones worth seeing when it goes on and on.
       const from = Math.max(0, n - 5);
       for (let i = from; i < n; i++) {
-        const x = side === 0 ? 10 + (i - from) * 9 : 104 - (n - 1 - i) * 9;
+        const x = side === 0 ? 10 + (i - from) * 9 : BOARD - 4 - (n - 1 - i) * 9;
         dots.fillStyle(INK.dark, 0.9).fillCircle(x, 36, 4.5);
         dots.fillStyle(kicks[i] === undefined ? 0x4a3a78 : kicks[i] ? 0x46d873 : 0xff4a3a, 1).fillCircle(x, 36, 3);
       }

@@ -55,14 +55,13 @@ export class SevenSeg {
   private text = '';
 
   constructor(
-    svg: SVGSVGElement,
+    private readonly svg: SVGSVGElement,
     private readonly length: number,
     /** A clock's two dots, after this many digits. */
     colon?: number,
+    /** The digits it has while the text is short. It grows up to `length` for a longer one. */
+    private readonly least = length,
   ) {
-    const width = STEP * length - H * 0.2 + H * SLANT;
-    svg.setAttribute('viewBox', `0 0 ${width.toFixed(2)} ${H}`);
-    svg.style.aspectRatio = `${width} / ${H}`;
     for (let i = 0; i < length; i++) {
       const map = new Map<string, SVGPolygonElement>();
       for (const [name, points] of Object.entries(segmentPoints(i * STEP))) {
@@ -83,14 +82,25 @@ export class SevenSeg {
         svg.appendChild(dot);
       }
     }
+    this.fit(least);
+  }
+
+  /** Takes the room of this many digits, and hides the others. */
+  private fit(n: number): void {
+    const width = STEP * n - H * 0.2 + H * SLANT;
+    this.svg.setAttribute('viewBox', `0 0 ${width.toFixed(2)} ${H}`);
+    this.svg.style.aspectRatio = `${width} / ${H}`;
+    this.digits.forEach((d, i) => d.forEach((poly) => (poly.style.display = i < n ? '' : 'none')));
   }
 
   /** Shows text right-aligned. Characters the display cannot draw show as blanks. */
   set(text: string): void {
-    const t = text.slice(-this.length).padStart(this.length, ' ');
+    const n = Math.min(this.length, Math.max(this.least, text.length));
+    const t = text.slice(-n).padStart(n, ' ');
     if (t === this.text) return;
+    if (n !== this.text.length) this.fit(n);
     this.text = t;
-    for (let i = 0; i < this.length; i++) {
+    for (let i = 0; i < n; i++) {
       const lit = litSegments(t[i]!);
       for (const [name, poly] of this.digits[i]!) poly.classList.toggle('on', lit.includes(name));
     }

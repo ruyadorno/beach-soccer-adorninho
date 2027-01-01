@@ -118,6 +118,7 @@ describe('the words in every language', () => {
 describe('the displays on the console', () => {
   it('writes the score, the goals and the clock', () => {
     expect(formatHud({ score: 2500, period: 1, goals: [2, 1], time: 111.2 })).toEqual({ score: '002500', period: '01', goals: '2-1', time: '152' });
-    expect(formatHud({ score: -5, period: 1, goals: [12, 0], time: 0 })).toEqual({ score: '000000', period: '01', goals: '9-0', time: '000' });
+    expect(formatHud({ score: 0, period: 3, goals: [12, 10], time: 0 }).goals).toBe('12-10');
+    expect(formatHud({ score: -5, period: 1, goals: [12, 0], time: 0 })).toEqual({ score: '000000', period: '01', goals: '12-0', time: '000' });
   });
 });

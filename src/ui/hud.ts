@@ -17,7 +17,7 @@ export function formatHud(v: HudValues): { score: string; period: string; goals:
   return {
     score: String(clamp(v.score, 999999)).padStart(6, '0'),
     period: String(clamp(v.period, 99)).padStart(2, '0'),
-    goals: `${clamp(v.goals[0], 9)}-${clamp(v.goals[1], 9)}`,
+    goals: `${clamp(v.goals[0], 99)}-${clamp(v.goals[1], 99)}`,
     time: `${Math.floor(left / 60)}${String(left % 60).padStart(2, '0')}`,
   };
 }
@@ -28,8 +28,8 @@ export class Hud {
   private displays?: Record<'score' | 'period' | 'goals' | 'time', SevenSeg>;
 
   attach(root: ParentNode): void {
-    const seg = (id: string, n: number, colon?: number): SevenSeg => new SevenSeg(root.querySelector(`#d-${id} .seg`) as SVGSVGElement, n, colon);
-    this.displays = { score: seg('score', 6), period: seg('period', 2), goals: seg('goals', 3), time: seg('time', 3, 1) };
+    const seg = (id: string, n: number, colon?: number, least?: number): SevenSeg => new SevenSeg(root.querySelector(`#d-${id} .seg`) as SVGSVGElement, n, colon, least);
+    this.displays = { score: seg('score', 6), period: seg('period', 2), goals: seg('goals', 5, undefined, 3), time: seg('time', 3, 1) };
     this.render();
   }
 

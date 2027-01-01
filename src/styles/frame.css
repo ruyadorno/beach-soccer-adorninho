@@ -164,7 +164,9 @@ button {
   position: relative;
   z-index: 1;
   align-self: center;
+  flex: none;
   margin-left: calc(18 * var(--u));
+  padding-right: calc(8 * var(--u));
   font-weight: 600;
   font-size: calc(21 * var(--u));
   letter-spacing: calc(3.4 * var(--u));
@@ -176,6 +178,7 @@ button {
   align-self: center;
   margin-left: auto;
   margin-right: calc(14 * var(--u));
+  min-width: 0;
   height: calc(var(--h) * var(--u));
   overflow: visible;
 }
