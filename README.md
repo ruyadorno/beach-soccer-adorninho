@@ -55,6 +55,10 @@ A match level after three periods goes on until a golden goal, and after that to
 
 A cup is kept between matches, and a match while it is played: leave in the middle, and RESUME goes on from a kick-off with the same score and clock. It lives in the browser with the album and the board; nothing is sent anywhere.
 
+### Who plays how
+
+Adorninho's teammate and the two rivals each get one of eight ways to play, drawn again at every match and never the same twice in one: treasure hunter, striker, wall, cannon, playmaker, ball hog, bulldog and acrobat. It is over their heads when a period begins, and the tips say what each one does. A way to play changes what somebody chooses to do, not how good they are at it (`STYLES` in `src/tuning.ts`, `src/game/styles.ts`).
+
 ### On the home screen
 
 The game is a web app that can be installed and then plays with no network. The menu under the picture has an INSTALL button where the browser allows it, and says how it is done by hand on an iPhone. It needs an address of its own over https: inside another page the button is not there. `vite.config.ts` writes `dist/sw.js` with the list of everything in the build. The shared links and the page's own address are `GAME_URL` in `src/config.ts` and in `index.html`.

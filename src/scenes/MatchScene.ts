@@ -22,6 +22,7 @@ import { intents } from '../input/intents';
 import { keys } from '../input/keys';
 import { freshMenu, readPick } from '../input/menu';
 import { thumb } from '../input/thumb';
+import { type Styles, drawStyles } from '../game/styles';
 import { storage } from '../storage';
 import { STR } from '../strings';
 import { CUP, GOAL, MATCH, PENALTY, PITCH, REPLAY } from '../tuning';
@@ -32,6 +33,7 @@ import { Figure } from '../views/people';
 import { Holder } from '../views/holder';
 import { Sandstorm } from '../views/sandstorm';
 import { Banner } from '../views/banner';
+import { Tags } from '../views/tags';
 import { Things } from '../views/things';
 import { StickerToast } from '../views/stickerToast';
 import { INK, Layer, powerBar } from '../views/ui';
@@ -40,6 +42,8 @@ import { crest, dress, dressStand, loadPeople, loadStand, sheetsOf, tidy } from 
 /** The match is worked out in steps of this many seconds, whatever the screen does. */
 const STEP = 1 / 120;
 
+/** How long the players' ways stay over their heads once a period has begun. */
+const TAGS = 2.5;
 /** Where the big words and the ones under them are. */
 const SAID = { big: 30, small: 50 };
 
@@ -102,6 +106,10 @@ export class MatchScene extends Phaser.Scene {
   private round = 0;
   private toast!: StickerToast;
   private earned = 0;
+  private styles!: Styles;
+  private tags!: Tags;
+  /** Seconds they are still shown for. */
+  private tagsFor = 0;
   private order: Order = STILL;
   private spots!: Phaser.GameObjects.Graphics;
   private hints: Partial<Record<'shoot' | 'save', Layer>> = {};
@@ -153,7 +161,9 @@ export class MatchScene extends Phaser.Scene {
     this.keptAt = 0;
     fitCamera(this).setBackgroundColor('#120e16');
     const seconds = DEBUG ? Number(params.get('seconds')) || undefined : undefined;
-    this.match = new Match({ people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed: (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0, seconds, auto: DEBUG && params.has('auto') });
+    const seed = (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0;
+    this.styles = kept?.styles ?? drawStyles(seed);
+    this.match = new Match({ styles: this.styles, people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed, seconds, auto: DEBUG && params.has('auto') });
     if (kept) this.match.restore(kept.so);
     this.controls = new Controls(thumb, intents, keys, () => navigator.getGamepads?.() ?? []);
     dressStand(this, this.round, ...this.clubs);
@@ -173,6 +183,7 @@ export class MatchScene extends Phaser.Scene {
     this.sand = new Sandstorm(this);
     this.things = new Things(this);
     this.banner = new Banner(this);
+    this.tags = new Tags(this, [undefined, ...(this.practice ? this.styles.slice(0, 1) : this.styles)]);
     this.holder = new Holder(this);
     this.lines = this.add.graphics().setDepth(DEPTH.over);
     this.wake = this.add.graphics();
@@ -225,7 +236,7 @@ export class MatchScene extends Phaser.Scene {
   private keep(): void {
     this.keptAt = this.match.t;
     this.keptIn = this.match.phase;
-    storage.saveMatch(this.cup!, { board: this.board, so: this.match.saved() });
+    storage.saveMatch(this.cup!, { board: this.board, styles: this.styles, so: this.match.saved() });
   }
 
   private tick(dt: number): void {
@@ -549,6 +560,9 @@ export class MatchScene extends Phaser.Scene {
     this.sand.update(flow, cam);
     this.banner.update(dt, this.bigFor > 0 || !live || m.phase === 'over');
     this.things.update(flow, t, cam, this.shown.things, men);
+    // Time enough to read them: the kick-off, and the first seconds of play after it.
+    this.tagsFor = m.phase === 'kickoff' && (m.t <= MATCH.kickoff || this.changed) ? TAGS : this.tagsFor - dt;
+    this.tags.update(cam, men, live && this.tagsFor > 0 && (m.phase === 'kickoff' || m.phase === 'play'));
     powerBar(this.bar.clear(), 3, 21, 108, m.bar, m.fired ? m.t : 0);
 
     const hx = hero.x - cam + lean(hero.y);

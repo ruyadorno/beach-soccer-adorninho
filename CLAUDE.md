@@ -11,6 +11,7 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - The controls are a joystick and two buttons. One press acts and a second one makes it special; nothing waits to see whether a second press is coming.
 - The match is drawn from `Tape` (`src/game/replay.ts`), live or not, never from the `Match` itself: whatever the picture needs goes into an `Instant`, or it is missing from the replays.
 - The mark on whoever has the ball (`src/views/holder.ts`) is yellow for Adorninho alone, so that yellow always means the player has it. Nobody without the ball is marked.
+- Everybody but Adorninho plays in one of eight ways (`STYLES` in `src/tuning.ts`), drawn by the scene and given to the `Match`: without `styles` nobody has one, as in the tips and most tests. It changes choices, never stats.
 - Clubs are decoration: they have no strength. A crest uses the colours of the club's shirt and no other, flat (`tools/art/crests.py`).
 - The repository is public. The real clubs that inspired these are not named in it.
 - People are painted once, in a kit of flat regions, and dyed when loaded (`src/game/dye.ts`, `tools/art/code_kit.py`). A change to a move means painting everybody again: `export.py people`.

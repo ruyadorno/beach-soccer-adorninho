@@ -34,6 +34,21 @@ export const FR: Words = {
     crab: 'CRABE: ÇA PINCE. ÉVITER!',
     jelly: 'MÉDUSE: ÇA PIQUE. ÉVITER!',
   },
+  styles: {
+    title: 'QUI EST QUI',
+    note: 'TIRÉ AU SORT À CHAQUE MATCH',
+    names: { hunter: "CHERCHEUR D'OR", striker: 'BUTEUR', wall: 'LE MUR', cannon: 'LE CANON', playmaker: 'PASSEUR', dribbler: 'SOLISTE', bulldog: 'BOULEDOGUE', acrobat: 'ACROBATE' },
+    lines: {
+      hunter: 'VEUT TOUS LES BONUS',
+      striker: "HABITE PRÈS DE L'AUTRE BUT",
+      wall: 'NE QUITTE JAMAIS SON BUT',
+      cannon: "TIRE DE N'IMPORTE OÙ",
+      playmaker: "LA PASSE D'ABORD, MÊME LOBÉE",
+      dribbler: 'NE LÂCHE PAS LE BALLON',
+      bulldog: 'TE COLLE ET TACLE',
+      acrobat: 'LE RETOURNÉ AVANT TOUT',
+    },
+  },
   taken: {
     pao: 'PAIN AU FROMAGE',
     gold: 'COCO DORÉE',

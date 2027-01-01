@@ -1,4 +1,4 @@
-import { BALL, BAR, CARRY, GOAL, KICK, MATCH, PACE, PASS, PENALTY, PITCH, POWER, RIVALS, STEAL } from '../tuning';
+import { BALL, BAR, CARRY, GOAL, KICK, MATCH, PACE, PASS, PENALTY, PITCH, POWER, RIVALS, STEAL, STYLES, type Style } from '../tuning';
 import { type Ball, newBall, speedOf, stepBall, travel } from './ball';
 import { Brain } from './brain';
 import { type Act, Man, type Order, type Person, STILL } from './man';
@@ -6,6 +6,7 @@ import { MOVES, TOE } from './moves';
 import { ShootOut, type Spot, aimFor, takeSpot } from './penalty';
 import { type Power, Powers, type Shot } from './powers';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
+import type { StyleId, Styles } from './styles';
 import { Tally } from './tally';
 
 /** `break` is between two periods, and `spot` is a penalty from being set up until it is over. */
@@ -58,6 +59,8 @@ export interface MatchSetup {
   periods?: number;
   /** How good the rivals are at what they do, from the first round (0) to the final (3). */
   level?: number;
+  /** How his teammate and the two rivals like to play. Without it nobody has a way of his own. */
+  styles?: Styles;
   /** Let the game play Adorninho as well. */
   auto?: boolean;
   /** Adorninho and a ball, with nobody else, nothing on the sand and no clock. */
@@ -117,6 +120,8 @@ export class Match {
   readonly powers: Powers;
   /** The power in the ball on its way, if there is one. */
   charged?: { shot: Shot; by: Man; at: number };
+  /** In the order of `men`. Adorninho plays as the player wants. */
+  readonly styles: ReadonlyArray<StyleId | 'plain'>;
   private readonly brains: Brain[];
   readonly level: (typeof RIVALS.rounds)[number];
   private readonly periods: number;
@@ -153,6 +158,7 @@ export class Match {
     this.periods = setup.periods ?? MATCH.periods;
     this.seconds = this.alone || this.practice || this.shown ? Infinity : (setup.seconds ?? MATCH.seconds);
     this.left = this.seconds;
+    this.styles = ['plain', ...(setup.styles ?? (['plain', 'plain', 'plain'] as const))];
     this.brains = this.men.map((m) => new Brain(this, m));
     this.lineUp(0);
   }
@@ -167,6 +173,10 @@ export class Match {
     if (this.owner) return this.owner.side === 0;
     if (this.struck?.by === this.hero && this.t - this.struck.at < 0.5) return true;
     return this.toBall(this.hero) < 95 && !(this.struck?.by.side === 1 && speedOf(this.ball) > 170);
+  }
+
+  styleOf(m: Man): Style {
+    return STYLES[this.styles[this.men.indexOf(m)]!];
   }
 
   get lastPeriod(): boolean {

@@ -38,6 +38,22 @@ export const EN = {
     crab: 'CRAB: IT PINCHES. AVOID!',
     jelly: 'JELLYFISH: IT STINGS. AVOID!',
   },
+  /** How those the game plays like to play (src/game/styles.ts): the name over their heads, and a line in the tips. */
+  styles: {
+    title: 'WHO IS WHO',
+    note: 'DRAWN AGAIN AT EVERY MATCH',
+    names: { hunter: 'TREASURE HUNTER', striker: 'STRIKER', wall: 'THE WALL', cannon: 'CANNON', playmaker: 'PLAYMAKER', dribbler: 'BALL HOG', bulldog: 'BULLDOG', acrobat: 'ACROBAT' },
+    lines: {
+      hunter: 'WANTS EVERY POWER-UP',
+      striker: 'LIVES BY THE OTHER GOAL',
+      wall: 'NEVER LEAVES THE GOAL ALONE',
+      cannon: 'SHOOTS FROM ANYWHERE',
+      playmaker: 'PASSES FIRST, LOBS AND ALL',
+      dribbler: 'WILL NOT LET GO OF THE BALL',
+      bulldog: 'AFTER YOU, SLIDING',
+      acrobat: 'BICYCLES BEFORE PLAIN SHOTS',
+    },
+  },
   taken: {
     pao: 'CHEESE BREAD',
     gold: 'GOLDEN COCONUT',

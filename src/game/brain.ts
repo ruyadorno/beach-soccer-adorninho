@@ -1,8 +1,11 @@
-import { GOAL, KICK, PITCH, RIVALS } from '../tuning';
+import { GOAL, KICK, PITCH, RIVALS, STYLES, type Style } from '../tuning';
 import { landing, speedOf } from './ball';
 import type { Act, Man, Order } from './man';
 import type { Match } from './match';
 import { clamp, either, lerp } from './rng';
+
+/** With a special ball in his boot anybody has a go from here. */
+const PLAIN_LOADED = STYLES.plain.from * 1.5;
 
 /**
  * How everybody but Adorninho decides. It is simple on purpose: carry it at the goal, shoot from
@@ -12,6 +15,7 @@ import { clamp, either, lerp } from './rng';
  * what it saw until the next time.
  */
 export class Brain {
+  private readonly style: Style;
   private until = 0;
   private plan: { x: number; y: number; sprint: boolean; shield: boolean } = { x: 0, y: 0, sprint: false, shield: false };
   private act?: Act;
@@ -24,7 +28,9 @@ export class Brain {
   constructor(
     private readonly match: Match,
     private readonly me: Man,
-  ) {}
+  ) {
+    this.style = match.styleOf(me);
+  }
 
   think(dt: number): Order {
     this.until -= dt;
@@ -68,8 +74,10 @@ export class Brain {
 
   private decide(): void {
     const { match: m, me } = this;
-    // Something good lies near, and the ball is not his to worry about: he fetches it.
-    const good = m.owner !== me && !this.shotComing() && (m.owner?.side === me.side || !this.mine()) ? m.powers.near(me, RIVALS.fetch) : undefined;
+    const { fetch, greedy } = this.style;
+    // Something good lies near, and the ball is not his to worry about: he fetches it. Some never worry, and take the ball along.
+    const busy = m.owner === me && Math.abs(m.goalFor(me) - me.x) < this.style.from;
+    const good = ((greedy && !busy) || (m.owner !== me && (m.owner?.side === me.side || !this.mine()))) && !this.shotComing() ? m.powers.near(me, fetch) : undefined;
     if (good) this.to(good.x, good.y, true);
     else if (m.owner === me) this.withBall();
     else if (m.owner?.side === me.side) this.support(m.owner);
@@ -89,22 +97,28 @@ export class Brain {
     const ahead = m.rivalsOf(me).filter((r) => (r.x - me.x) * me.way > 0 && (r.x - me.x) * me.way < 70 && Math.abs(r.y - me.y) < 26);
     const asked = m.asked && m.t - m.asked.at < 1 ? m.asked.act : undefined;
     // With a special ball in his boot he does not wait to get near.
-    const from = RIVALS.shootFrom * (me.loaded ? 1.5 : 1);
+    const { style } = this;
+    const from = Math.max(style.from, me.loaded ? PLAIN_LOADED : 0);
     const ripe = me.face === me.way && this.held > 0.25;
 
     if (me.side === 0 && asked === 'pass') this.act = { do: 'pass', power: Math.abs(mate.x - me.x) > 150 ? 0.5 : 0.1, tilt: 0 };
-    else if (ripe && (asked === 'shoot' || (away < from && m.rng() < lerp(0.6, 0.16, away / from)))) {
-      const power = clamp(0.35 + away / 360 + either(m.rng) * 0.2, 0.2, 0.95);
+    else if (ripe && (asked === 'shoot' || (away < from && m.rng() < lerp(0.6, 0.16, away / from) * style.eager))) {
+      const power = clamp(0.35 + away / 360 + style.hard + either(m.rng) * 0.2, 0.2, 0.95);
       const gap = this.openCorner();
-      this.act = { do: 'shoot', power, tilt: gap };
-    } else if (ripe && nearest < 34 && this.isOpen(mate) && m.rng() < 0.35) {
-      this.act = { do: 'pass', power: m.rng() < 0.3 ? 0.5 : 0.1, tilt: 0 };
+      this.act = { do: 'shoot', power, tilt: gap, special: this.likely(style.trick) };
+    } else if (ripe && (nearest < 34 || style.free > 0) && this.isOpen(mate) && m.rng() < (nearest < 34 ? style.pass : style.free)) {
+      this.act = { do: 'pass', power: m.rng() < 0.3 ? 0.5 : 0.1, tilt: 0, special: this.likely(style.lob) };
     }
     // Round whoever stands in the way, and in toward the goal as it gets near.
-    let y = lerp(PITCH.mid, PITCH.mid + this.lane * 44, clamp((away - 60) / 160, 0, 1));
+    let y = lerp(PITCH.mid, PITCH.mid + this.lane * style.weave, clamp((away - 60) / 160, 0, 1));
     const block = ahead[0];
     if (block) y = me.y + (block.y > me.y || (block.y === me.y && this.lane > 0) ? -36 : 36);
     this.to(me.x + me.way * 60, y, !block && nearest > 60 && away > 200 && m.rng() < 0.5);
+  }
+
+  /** A throw of the dice only for whoever might do it, so that the others play as they always have. */
+  private likely(chance: number): boolean {
+    return chance > 0 && this.match.rng() < chance;
   }
 
   /** Which side of the goal has more room, from -1 to 1. */
@@ -125,8 +139,10 @@ export class Brain {
   private support(owner: Man): void {
     const { match: m, me } = this;
     const line = m.goalFor(me);
-    const x = owner.x + me.way * (80 + this.lane * 22);
-    const limit = line - me.way * 58;
+    const { ahead } = this.style;
+    const x = owner.x + me.way * (ahead + this.lane * 22);
+    // Whoever stays behind does not go past the middle either.
+    const limit = ahead < 0 ? PITCH.length / 2 - me.way * 50 : line - me.way * 58;
     const y = owner.y > PITCH.mid ? PITCH.mid - 30 + this.lane * 12 : PITCH.mid + 30 + this.lane * 12;
     this.to(me.way > 0 ? Math.min(x, limit) : Math.max(x, limit), y, (x - me.x) * me.way > 50);
   }
@@ -154,7 +170,7 @@ export class Brain {
     const { match: m, me } = this;
     const mate = m.mateOf(me);
     const at = m.owner ? m.ball : landing(m.ball);
-    const cost = (p: Man): number => Math.hypot(at.x - p.x, at.y - p.y) / p.legs + (m.struck?.by === p && m.struck.act === 'pass' ? 60 : 0) + (p.held ? 40 : 0);
+    const cost = (p: Man): number => Math.hypot(at.x - p.x, at.y - p.y) / p.legs + (m.struck?.by === p && m.struck.act === 'pass' ? 60 : 0) + (p.held ? 40 : 0) - m.styleOf(p).keen / p.legs;
     if (m.struck?.act === 'pass' && m.struck.by === mate) return true;
     // Next to Adorninho he leaves the ball that is clearly the other's.
     return cost(me) < cost(mate) + (me === m.men[1] ? -8 : 0);
@@ -181,14 +197,14 @@ export class Brain {
     if (far < 25) {
       this.act = { do: 'poke' };
       this.rest(lo, hi);
-    } else if (far < 46 && far > 26 && m.rng() < RIVALS.slide) {
+    } else if (far < 46 && far > 26 && m.rng() < this.style.slide) {
       this.act = { do: 'slide' };
       this.rest(lo, hi);
     }
   }
 
   private rest(lo: number, hi: number): void {
-    this.tired = lo + this.match.rng() * (hi - lo) - this.me.stats.steal * 0.08;
+    this.tired = (lo + this.match.rng() * (hi - lo)) * this.style.rest - this.me.stats.steal * 0.08;
   }
 
   /** Between the ball and the goal, nearer the goal the nearer the ball is. */
@@ -196,7 +212,7 @@ export class Brain {
     const { match: m, me } = this;
     const home = m.homeOf(me);
     const b = m.ball;
-    const out = clamp(Math.abs(b.x - home) * 0.36, 24, 170);
+    const out = clamp(Math.abs(b.x - home) * this.style.out, 24, this.style.most);
     const y = PITCH.mid + (b.y - PITCH.mid) * clamp(1.1 - out / 260, 0.35, 0.8);
     this.to(home + me.way * out, clamp(y, GOAL.from - 6, GOAL.to + 6), Math.abs(me.x - (home + me.way * out)) > 60);
   }

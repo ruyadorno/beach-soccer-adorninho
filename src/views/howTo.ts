@@ -1,18 +1,20 @@
 import type Phaser from 'phaser';
 import { VIEW } from '../config';
 import { BAD, POWERS } from '../game/powers';
+import { STYLE_IDS } from '../game/styles';
 import { STR } from '../strings';
 import { type Hint, INK, Layer, powerBar } from './ui';
 
 /** The last pages of the tips: what the console and the keys do, then what turns up on the sand. */
-export const PAGES = 2;
+export const PAGES = 3;
 
 export function howTo(scene: Phaser.Scene, page: number): Layer {
   const l = new Layer(scene, 2100);
   l.shade(0.55);
   l.panel(8, 8, VIEW - 16, 208, 0.95);
   if (page === 0) controls(l);
-  else things(l);
+  else if (page === 1) things(l);
+  else styles(l);
   return l;
 }
 
@@ -42,6 +44,16 @@ function controls(l: Layer): void {
   };
   const [first, second] = touch ? [buttons, keyboard] : [keyboard, buttons];
   second(first(18));
+}
+
+function styles(l: Layer): void {
+  l.text(VIEW / 2, 16, STR.styles.title, INK.yellow);
+  STYLE_IDS.forEach((s, i) => {
+    const y = 32 + i * 21;
+    l.text(18, y, STR.styles.names[s], INK.pink, 'tiny', 0);
+    l.text(18, y + 9, STR.styles.lines[s], INK.white, 'tiny', 0);
+  });
+  l.text(VIEW / 2, 202, STR.styles.note, INK.yellow, 'tiny');
 }
 
 function things(l: Layer): void {

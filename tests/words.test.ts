@@ -6,6 +6,7 @@ import { gift } from '../src/game/powers';
 import { CLUBS } from '../src/game/clubs';
 import { PEOPLE } from '../src/game/squads';
 import { STICKERS } from '../src/game/stickers';
+import { STYLE_IDS } from '../src/game/styles';
 import { TIPS } from '../src/game/tips';
 import { WORDS } from '../src/strings';
 import { formatHud } from '../src/ui/hud';
@@ -34,6 +35,10 @@ describe('the words in every language', () => {
       // The two banners of the power bar, its lines on the page of things, and the row under a replay with its four chips and two gaps.
       expect(arcade(w.bar.full), w.bar.full).toBeLessThan(200);
       expect(tiny(w.bar.all), w.bar.all).toBeLessThan(204);
+      expect(Object.keys(w.styles.names).toSorted()).toEqual([...STYLE_IDS].toSorted());
+      expect(Object.keys(w.styles.lines).toSorted()).toEqual([...STYLE_IDS].toSorted());
+      for (const s of Object.values(w.styles.names)) expect(tiny(s), s).toBeLessThan(90);
+      for (const s of [...Object.values(w.styles.lines), w.styles.note]) expect(tiny(s), s).toBeLessThan(204);
       for (const s of [w.bar.how, w.bar.best]) expect(tiny(s), s).toBeLessThan(172);
       expect(arcade(w.replay.title), w.replay.title).toBeLessThan(70);
       const longer = w.replay.pause.length > w.replay.play.length ? w.replay.pause : w.replay.play;

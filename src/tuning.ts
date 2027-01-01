@@ -218,10 +218,6 @@ export const RIVALS = {
   think: 0.24,
   /** Seconds between tries for the ball. */
   tries: [1.6, 3],
-  slide: 0.05,
-  shootFrom: 125,
-  /** How far off they go to fetch something good. */
-  fetch: 80,
   /**
    * The clubs are all alike, but the cup gets harder: from the first round to the final the rivals
    * run nearer to what their legs allow (`effort`), look up more often, try for the ball sooner,
@@ -234,6 +230,61 @@ export const RIVALS = {
     { effort: 0.92, think: 0.23, tries: [1.5, 2.8], stray: 1.7 },
   ],
 } as const;
+
+/**
+ * How somebody the game plays likes to play. It is drawn for each of them at every match
+ * (`src/game/styles.ts`), and changes what they choose to do and never how good they are at it.
+ */
+export interface Style {
+  /** How far off he goes for something good on the sand, and whether he drops everything for it. */
+  fetch: number;
+  greedy: boolean;
+  /** He shoots from this near, this much more often than most, and this much harder. */
+  from: number;
+  eager: number;
+  hard: number;
+  /** The chance of a bicycle or a volley in place of a plain shot. */
+  trick: number;
+  /** The chance at each look of a pass with a rival on him, and with nobody near, and the share of them that are lobs. */
+  pass: number;
+  free: number;
+  lob: number;
+  /** How far ahead of a teammate with the ball he waits. Below nought is behind. */
+  ahead: number;
+  /** How far he comes out of his goal, as a share of how far the ball is, and the most. */
+  out: number;
+  most: number;
+  /** He thinks the ball is this much nearer than it is, or farther. */
+  keen: number;
+  /** The chance of a slide, and how long he waits to try again next to the others. */
+  slide: number;
+  rest: number;
+  /** How wide he swings on his way to the goal. */
+  weave: number;
+}
+
+/** What everybody does when nothing was drawn. */
+const PLAIN: Style = { fetch: 80, greedy: false, from: 125, eager: 1, hard: 0, trick: 0, pass: 0.35, free: 0, lob: 0, ahead: 80, out: 0.36, most: 170, keen: 0, slide: 0.05, rest: 1, weave: 44 };
+
+export const STYLES = {
+  plain: PLAIN,
+  /** Power-ups before anything else, the ball included. */
+  hunter: { ...PLAIN, fetch: 600, greedy: true, keen: -15 },
+  /** Waits by the other goal and shoots at the first chance. */
+  striker: { ...PLAIN, from: 155, eager: 1.7, pass: 0.15, ahead: 150, out: 0.62, most: 300, keen: -10 },
+  /** Hardly leaves his own goal. */
+  wall: { ...PLAIN, from: 90, free: 0.3, pass: 0.7, ahead: -95, out: 0.2, most: 75, keen: -45, rest: 0.8 },
+  /** Shoots from anywhere. */
+  cannon: { ...PLAIN, from: 330, eager: 0.75, hard: 0.2, pass: 0.25 },
+  /** Passes first. */
+  playmaker: { ...PLAIN, from: 95, pass: 0.8, free: 0.28, lob: 0.35, ahead: 55 },
+  /** Keeps the ball to himself, all the way in. */
+  dribbler: { ...PLAIN, from: 80, eager: 1.1, pass: 0.03, keen: 25, weave: 85 },
+  /** After the ball wherever it is, feet first. */
+  bulldog: { ...PLAIN, keen: 80, slide: 0.3, rest: 0.6, fetch: 30 },
+  /** Nothing plain if it can be done in the air. */
+  acrobat: { ...PLAIN, from: 190, eager: 2.2, trick: 0.9, lob: 0.8 },
+} as const satisfies Record<string, Style>;
 
 /** What turns up on the sand. The stats are added to a person's own while it lasts. */
 export const POWER = {

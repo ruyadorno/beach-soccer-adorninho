@@ -34,6 +34,21 @@ export const PT: Words = {
     crab: 'SIRI: BELISCA. DESVIE!',
     jelly: 'ÁGUA-VIVA: QUEIMA. DESVIE!',
   },
+  styles: {
+    title: 'QUEM É QUEM',
+    note: 'SORTEADO DE NOVO A CADA JOGO',
+    names: { hunter: 'CAÇA-TESOURO', striker: 'ARTILHEIRO', wall: 'PAREDÃO', cannon: 'CANHÃO', playmaker: 'GARÇOM', dribbler: 'FOMINHA', bulldog: 'CARRAPATO', acrobat: 'ACROBATA' },
+    lines: {
+      hunter: 'QUER TUDO QUE CAI NA AREIA',
+      striker: 'MORA PERTO DO OUTRO GOL',
+      wall: 'NUNCA DEIXA O GOL SOZINHO',
+      cannon: 'CHUTA DE QUALQUER LUGAR',
+      playmaker: 'PRIMEIRO O PASSE, ATÉ DE COBERTURA',
+      dribbler: 'NÃO SOLTA A BOLA',
+      bulldog: 'GRUDA EM VOCÊ, DE CARRINHO',
+      acrobat: 'BICICLETA ANTES DE CHUTE COMUM',
+    },
+  },
   taken: {
     pao: 'PÃO DE QUEIJO',
     gold: 'COCO DOURADO',

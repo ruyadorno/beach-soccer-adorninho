@@ -2,6 +2,7 @@ import { type Cup, readCup } from './game/cup';
 import { type ScoreEntry, cleanBoard } from './game/leaderboard';
 import type { Dare } from './game/share';
 import type { Saved } from './game/match';
+import { STYLE_IDS, type Styles } from './game/styles';
 import { BOARDS, type Board } from './game/squads';
 import { type Album, cleanAlbum } from './game/stickers';
 
@@ -31,6 +32,8 @@ function write(key: string, value: unknown): void {
 export interface KeptMatch {
   so: Saved;
   board: Board;
+  /** How everybody plays in it. A match kept before there was such a thing has none. */
+  styles?: Styles;
 }
 
 /** Which match of which cup it is. */
@@ -73,7 +76,7 @@ export const storage = {
     if (!v || v.cup !== nameOf(cup)) return undefined;
     const { so, board } = v;
     const numbers = so && [so.period, so.left, so.points, so.bar, so.side, so.score?.[0], so.score?.[1], so.tally?.steals];
-    return numbers && numbers.every(Number.isFinite) && Array.isArray(so.tally.goals) && BOARDS.includes(board) ? v : undefined;
+    return numbers && numbers.every(Number.isFinite) && Array.isArray(so.tally.goals) && BOARDS.includes(board) ? { so, board, styles: v.styles?.length === 3 && v.styles.every((s) => STYLE_IDS.includes(s)) ? v.styles : undefined } : undefined;
   },
   saveMatch: (cup: Cup, m: KeptMatch): void => write('match', { ...m, cup: nameOf(cup) }),
   dropMatch: (): void => write('match', null),
