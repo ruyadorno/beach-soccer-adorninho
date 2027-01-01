@@ -2,7 +2,7 @@
 
 Two-a-side beach soccer with Adorninho, on the console of [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho), with a joystick in the place of its blue button.
 
-A cup for sixteen clubs, in English, Portuguese and French. Pick a shirt and a teammate out of 31, win four matches of three two-minute periods, and lift the cup in front of a stand that starts almost empty and ends full. Lose one and it is over. Around the cup there are a story, a practice, moving tips, an album of 20 stickers, pictures to share and a board of the best runs on the device.
+A cup for sixteen clubs, in English, Portuguese and French. Pick a shirt and a teammate out of 31, win four matches of three periods of 1:20, and lift the cup in front of a stand that starts almost empty and ends full. Lose one and it is over. Around the cup there are a story, a practice, moving tips, an album of 20 stickers, pictures to share and a board of the best runs on the device.
 
 ![The story, the shirts, the teammates, a match, a penalty, the cup, a defeat and a tip](docs/design/full-game.png)
 

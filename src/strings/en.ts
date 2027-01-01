@@ -65,7 +65,7 @@ export const EN = {
     with: 'WITH {name}',
   },
   /** In a match, besides `match`. */
-  during: { period: 'PERIOD {n}', ended: 'END OF PERIOD {n}', ends: 'CHANGE ENDS', penalty: 'PENALTY!', penalties: 'PENALTIES!', each: 'THREE EACH', shoot: 'YOU SHOOT', save: 'YOU SAVE', saved: 'SAVED!', missed: 'MISSED!', aim: 'STICK: AIM', hold: 'HOLD: SHOOT', move: 'STICK: MOVE', dive: 'DIVE', practice: 'PRACTICE' },
+  during: { periods: ['1ST PERIOD', '2ND PERIOD', '3RD PERIOD'], ended: 'END OF {period}', ends: 'CHANGE ENDS', penalty: 'PENALTY!', penalties: 'PENALTIES!', each: 'THREE EACH', shoot: 'YOU SHOOT', save: 'YOU SAVE', saved: 'SAVED!', missed: 'MISSED!', aim: 'STICK: AIM', hold: 'HOLD: SHOOT', move: 'STICK: MOVE', dive: 'DIVE', practice: 'PRACTICE' },
   tally: { title: 'FULL TIME', pens: 'ON PENALTIES', goals: 'GOALS', air: 'IN THE AIR', clear: 'WON BY TWO', all: 'THIS MATCH', total: 'SCORE', next: ['TO THE QUARTER-FINALS', 'TO THE SEMI-FINALS', 'TO THE FINAL', 'LIFT THE CUP'], on: 'GO ON' },
   lost: { title: 'GAME OVER', reached: ['OUT IN THE FIRST ROUND', 'OUT IN THE QUARTER-FINALS', 'OUT IN THE SEMI-FINALS', 'SO CLOSE: LOST THE FINAL'], line: 'THE SEA WILL BE HERE TOMORROW.', score: 'SCORE', on: 'GO ON' },
   won: { title: 'CHAMPIONS!', lines: ['THE WHOLE BEACH RUNS\nONTO THE SAND.', 'ADORNINHO LIFTS THE CUP,\nAND THE BEACH LIFTS HIM.', 'NOT BAD FOR ONE OLD BALL.'], on: 'GO ON' },
@@ -76,8 +76,8 @@ export const EN = {
   stickers: {
     first: { name: 'First of many', how: 'Score a goal' },
     assist: { name: 'Good company', how: 'Set up a goal for your teammate' },
-    steal: { name: 'Pickpocket', how: 'Win the ball fifteen times in a match' },
-    slide: { name: 'Sand everywhere', how: 'Win it five times with a slide in a match' },
+    steal: { name: 'Pickpocket', how: 'Win the ball ten times in a match' },
+    slide: { name: 'Sand everywhere', how: 'Win it four times with a slide in a match' },
     volley: { name: 'On the fly', how: 'Score with a volley or a header' },
     bike: { name: 'Bicicleta', how: 'Score with a bicycle kick' },
     hat: { name: 'Hat-trick', how: 'Score three goals in one period' },

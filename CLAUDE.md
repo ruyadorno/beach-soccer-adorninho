@@ -15,7 +15,7 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - The repository is public. The real clubs that inspired these are not named in it.
 - People are painted once, in a kit of flat regions, and dyed when loaded (`src/game/dye.ts`, `tools/art/code_kit.py`). A change to a move means painting everybody again: `export.py people`.
 - A scene gets its people from `wardrobe.ts`, never a file by name, and waits for them. Every scene answers to green (go) and yellow (back) through `readPick`.
-- An iPhone closes a page that takes too much memory, and a match is six minutes long. A song plays from a buffer written once (`src/audio/music.ts`), a sound is taken apart when it ends (`letGo`), a sheet in a kit is packed (`src/game/pack.ts`), and a match lets go of every picture it does not draw (`tidy`), so a scene asks for its people again in `preload`. Nothing may grow with the time played.
+- An iPhone closes a page that takes too much memory, and a match is several minutes long. A song plays from a buffer written once (`src/audio/music.ts`), a sound is taken apart when it ends (`letGo`), a sheet in a kit is packed (`src/game/pack.ts`), and a match lets go of every picture it does not draw (`tidy`), so a scene asks for its people again in `preload`. Nothing may grow with the time played.
 - A cup match is written down every second (`Match.saved`) and goes on from there after a reload. What a match must remember goes into `Saved` or `Tally.saved`.
 - The game plays with no network: everything it needs is in the build, and nothing is fetched from elsewhere.
 - Every match has the next of the seven boards (`boardFor`).

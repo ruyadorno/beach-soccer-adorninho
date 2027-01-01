@@ -201,7 +201,7 @@ export class MatchScene extends Phaser.Scene {
     this.spots = this.ui.add(this.add.graphics());
     this.curtain = this.ui.add(this.add.rectangle(0, 0, VIEW, VIEW, INK.dark, 0).setOrigin(0, 0), 1980);
     if (this.practice) this.ui.text(VIEW - 5, 7, STR.during.practice, INK.yellow, 'tiny', 1);
-    this.say(this.cup ? STR.cup.rounds[this.round]! : STR.during.practice, MATCH.kickoff + 0.6, !this.cup ? '' : this.match.golden ? STR.match.golden : fill(STR.during.period, { n: this.match.period }));
+    this.say(this.cup ? STR.cup.rounds[this.round]! : STR.during.practice, MATCH.kickoff + 0.6, !this.cup ? '' : this.match.golden ? STR.match.golden : STR.during.periods[this.match.period - 1]!);
     freshMenu();
     this.controls.reset();
   }
@@ -243,7 +243,7 @@ export class MatchScene extends Phaser.Scene {
     const events = m.take();
     this.shown = this.tape.record(m, this.ref, events);
     if ((m.phase === 'kickoff' && was !== 'kickoff') || events.some((e) => e.what === 'penalty')) this.cam = this.aim();
-    if (m.phase === 'kickoff' && was === 'break') this.say(m.golden ? STR.match.golden : fill(STR.during.period, { n: m.period }), MATCH.kickoff);
+    if (m.phase === 'kickoff' && was === 'break') this.say(m.golden ? STR.match.golden : STR.during.periods[m.period - 1]!, MATCH.kickoff);
     for (const e of events) this.hear(e);
     if (events.length) this.stick();
     if (m.phase === 'goal' && m.last?.side === 0 && !this.seenAgain && m.since > REPLAY.wait) this.rewind();
@@ -420,7 +420,7 @@ export class MatchScene extends Phaser.Scene {
         if (!this.replay) this.banner.full();
         break;
       case 'period':
-        this.say(fill(STR.during.ended, { n: e.hard }), MATCH.interval, STR.during.ends);
+        this.say(fill(STR.during.ended, { period: STR.during.periods[e.hard - 1]! }), MATCH.interval, STR.during.ends);
         break;
       case 'shootout':
         this.say(STR.during.penalties, 1.6, STR.during.each);

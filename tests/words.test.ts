@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { fill } from '../src/game/share';
+import { MATCH } from '../src/tuning';
 import { gift } from '../src/game/powers';
 import { CLUBS } from '../src/game/clubs';
 import { PEOPLE } from '../src/game/squads';
@@ -64,7 +66,8 @@ describe('the words in every language', () => {
       for (const s of Object.values(w.people)) expect(tiny(s), s).toBeLessThan(148);
       // In a match.
       const d = w.during;
-      for (const s of [d.period, d.ended, d.penalty, d.penalties, d.shoot, d.save, d.saved, d.missed]) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
+      expect(d.periods).toHaveLength(MATCH.periods);
+      for (const s of [...d.periods, ...d.periods.map((period) => fill(d.ended, { period })), d.penalty, d.penalties, d.shoot, d.save, d.saved, d.missed]) expect(arcade(s) * (s.length > 11 ? 1 : 2), s).toBeLessThan(236);
       expect(arcade(`${d.each}. ${d.shoot}`)).toBeLessThan(238);
       expect(arcade(`${d.each}. ${d.save}`)).toBeLessThan(238);
       expect(row(d.aim, d.hold)).toBeLessThan(236);

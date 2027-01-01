@@ -169,7 +169,7 @@ export const GESTURE = {
 export const STICK = { reach: 130, dead: 0.22, /** Pushed this far he sprints. */ rim: 0.82 } as const;
 
 export const MATCH = {
-  seconds: 120,
+  seconds: 80,
   periods: 3,
   /** Between two of them, while the sides change ends. */
   interval: 2.6,
@@ -344,8 +344,8 @@ export const STICKER = {
   late: 10,
   /** A ball the sea gave back has to be in the net this soon. */
   gift: 8,
-  steals: 15,
-  slides: 5,
+  steals: 10,
+  slides: 4,
 } as const;
 
 /** The cup. */

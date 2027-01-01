@@ -215,7 +215,8 @@ export class Match {
   restore(s: Saved): void {
     this.period = s.period;
     this.golden = s.period > this.periods;
-    this.left = s.left;
+    // The periods may have been made shorter since it was written down.
+    this.left = Math.min(s.left, this.golden ? MATCH.golden : this.seconds);
     this.score = [...s.score];
     this.points = s.points;
     this.bar = s.bar;

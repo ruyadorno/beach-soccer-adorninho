@@ -1,3 +1,4 @@
+import { MATCH } from '../tuning';
 import { SevenSeg } from './sevenseg';
 
 export interface HudValues {
@@ -23,7 +24,7 @@ export function formatHud(v: HudValues): { score: string; period: string; goals:
 
 /** The four displays on the frame. The game calls set() and never touches the DOM. */
 export class Hud {
-  private readonly values: HudValues = { score: 0, period: 1, goals: [0, 0], time: 120 };
+  private readonly values: HudValues = { score: 0, period: 1, goals: [0, 0], time: MATCH.seconds };
   private displays?: Record<'score' | 'period' | 'goals' | 'time', SevenSeg>;
 
   attach(root: ParentNode): void {
