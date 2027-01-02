@@ -237,7 +237,8 @@ export class MatchScene extends Phaser.Scene {
 
   private tick(dt: number): void {
     const m = this.match;
-    const order = this.controls.step(dt, { attacking: m.attacking });
+    // Once it is over the buttons are for the result: reading a press here would take it from `full`.
+    const order = m.phase === 'over' ? STILL : this.controls.step(dt, { attacking: m.attacking });
     this.order = order;
     const was = m.phase;
     m.step(dt, order);

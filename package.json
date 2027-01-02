@@ -1,6 +1,6 @@
 {
   "name": "beach-soccer-adorninho",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "private": true,
   "description": "Adorninho's Beach Soccer: slow, bouncy two-a-side beach soccer in the browser.",
   "type": "module",
