@@ -88,7 +88,8 @@ describe('the pictures the game loads', () => {
   });
   it('has a picture for every sticker, every postcard and every language', () => {
     expect(size('sprites/stickers.png')).toEqual([STICKER_SIDE * STICKER_COLUMNS, STICKER_SIDE * Math.ceil(STICKERS.length / STICKER_COLUMNS)]);
-    for (let i = 0; i <= 4; i++) expect(size(`share/photo-${i}.png`)).toEqual([240, 176]);
+    // Cropped so that a whole number of the card's pixels makes one of the picture's: eight, and six for the group with the cup.
+    for (let i = 0; i <= 4; i++) expect(size(`share/photo-${i}.png`)).toEqual(i < 4 ? [120, 88] : [160, 117]);
     for (const l of LANGS) expect(size(`share/key-art-${l}.png`)).toEqual([1200, 630]);
   });
   it('has an icon for the tab, the home screen and the installed app', () => {

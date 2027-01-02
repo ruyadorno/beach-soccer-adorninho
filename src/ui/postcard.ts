@@ -13,7 +13,7 @@ import { CUP } from '../tuning';
  * Pixel art is enlarged by whole numbers; the lettering is the frame's own fonts.
  */
 const SIDE = 1080;
-const PX = 4; // screen pixels of the card per game pixel
+const PHOTO = 960; // how wide the photograph is on the card, whatever it was cropped to
 const PAPER = '#f7f1e3';
 const INK = '#2a2340';
 const FADED = '#8a7f6a';
@@ -154,9 +154,10 @@ export async function paintPostcard(run: PostcardRun): Promise<HTMLCanvasElement
   const { canvas, ctx } = sheet();
   const left = 60;
   const top = 60;
+  const px = PHOTO / photo.width;
   ctx.fillStyle = INK;
-  ctx.fillRect(left - 4, top - 4, photo.width * PX + 8, photo.height * PX + 8);
-  ctx.drawImage(photo, left, top, photo.width * PX, photo.height * PX);
+  ctx.fillRect(left - 4, top - 4, PHOTO + 8, photo.height * px + 8);
+  ctx.drawImage(photo, left, top, PHOTO, photo.height * px);
 
   script(ctx, 80);
   ctx.fillStyle = RED;
