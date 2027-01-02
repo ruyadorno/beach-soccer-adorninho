@@ -54,3 +54,6 @@ export const app = new AppState();
 /** `?debug` in the address hands the game to the console and to scripts, and `?debug=numbers` writes what the ball does. */
 const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 export const DEBUG = params.has('debug');
+
+/** `?bench` is a page that wears the phone out on purpose, to find out what it closes the game for (`src/ui/bench.ts`). */
+export const BENCH = params.has('bench');

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEBUG } from '../app';
+import { BENCH, DEBUG } from '../app';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { BATUCADA } from '../audio/songs';
@@ -157,10 +157,10 @@ export class MatchScene extends Phaser.Scene {
     this.board = asked && BOARDS.includes(asked) ? asked : (kept?.board ?? boardFor(n));
     this.keptAt = 0;
     fitCamera(this).setBackgroundColor('#120e16');
-    const seconds = DEBUG ? Number(params.get('seconds')) || undefined : undefined;
+    const seconds = BENCH ? 1200 : DEBUG ? Number(params.get('seconds')) || undefined : undefined;
     const seed = (DEBUG && Number(params.get('seed'))) || (Date.now() ^ (n * 7919)) >>> 0;
     this.styles = kept?.styles ?? drawStyles(seed);
-    this.match = new Match({ styles: this.styles, people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed, seconds, auto: DEBUG && params.has('auto') });
+    this.match = new Match({ styles: this.styles, people: this.people.map(personOf) as unknown as [Person, Person, Person, Person], level: this.round, practice: this.practice, periods: (DEBUG && Number(params.get('periods'))) || undefined, seed, seconds, auto: BENCH || (DEBUG && params.has('auto')) });
     if (kept) this.match.restore(kept.so);
     this.controls = new Controls(thumb, intents, keys, () => navigator.getGamepads?.() ?? []);
     dressStand(this, this.round, ...this.clubs);

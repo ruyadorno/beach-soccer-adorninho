@@ -25,8 +25,12 @@ interface Hiss {
   kind?: BiquadFilterType;
 }
 
-function tone(t: Tone): void {
-  const ctx = audio.ctx!;
+/** What an effect is made of. Writing it down and playing it are two things, so that it can be played into a buffer. */
+let parts: Array<{ tone: Tone } | { hiss: Hiss }> = [];
+const tone = (t: Tone): void => void parts.push({ tone: t });
+const hiss = (h: Hiss): void => void parts.push({ hiss: h });
+
+function playTone(ctx: BaseAudioContext, out: AudioNode, t: Tone): void {
   const start = ctx.currentTime + (t.at ?? 0);
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
@@ -38,17 +42,16 @@ function tone(t: Tone): void {
   g.gain.linearRampToValueAtTime(peak, start + 0.005);
   g.gain.setValueAtTime(peak, start + t.dur * 0.6);
   g.gain.exponentialRampToValueAtTime(0.0001, start + t.dur);
-  osc.connect(g).connect(audio.sfxBus!);
+  osc.connect(g).connect(out);
   letGo(osc, g);
   osc.start(start);
-  osc.stop(start + t.dur + 0.02);
+  osc.stop(start + t.dur + TAIL);
 }
 
-function hiss(h: Hiss): void {
-  const ctx = audio.ctx!;
+function playHiss(ctx: BaseAudioContext, out: AudioNode, noise: AudioBuffer, h: Hiss): void {
   const start = ctx.currentTime + (h.at ?? 0);
   const src = ctx.createBufferSource();
-  src.buffer = audio.noiseBuffer();
+  src.buffer = noise;
   const f = ctx.createBiquadFilter();
   f.type = h.kind ?? 'bandpass';
   f.frequency.setValueAtTime(h.from, start);
@@ -56,9 +59,9 @@ function hiss(h: Hiss): void {
   const g = ctx.createGain();
   g.gain.setValueAtTime(h.gain ?? 0.3, start);
   g.gain.exponentialRampToValueAtTime(0.0001, start + h.dur);
-  src.connect(f).connect(g).connect(audio.sfxBus!);
+  src.connect(f).connect(g).connect(out);
   letGo(src, f, g);
-  src.start(start, Math.random() * 0.5, h.dur + 0.02);
+  src.start(start, Math.random() * 0.5, h.dur + TAIL);
 }
 
 /** A run of notes, one after another. */
@@ -157,12 +160,65 @@ function whistle(blows: readonly number[]): void {
 
 export type SfxName = keyof typeof EFFECTS;
 
+/** Seconds a part goes on for after it has died away. */
+const TAIL = 0.02;
+
+function partsOf(name: SfxName): typeof parts {
+  parts = [];
+  EFFECTS[name]();
+  return parts;
+}
+
+function perform(name: SfxName, ctx: BaseAudioContext, out: AudioNode, noise: AudioBuffer): void {
+  for (const p of partsOf(name)) {
+    if ('tone' in p) playTone(ctx, out, p.tone);
+    else playHiss(ctx, out, noise, p.hiss);
+  }
+}
+
+/** Plays an effect out of its parts, a handful of them for each, all made on the spot. */
+export const sfxOnTheSpot = (name: SfxName): void => perform(name, audio.ctx!, audio.sfxBus!, audio.noiseBuffer());
+
+const written = new Map<SfxName, AudioBuffer | 'writing'>();
+
+/** Writes an effect into a buffer, once for as long as the page lives. */
+function write(name: SfxName): void {
+  const rate = audio.ctx!.sampleRate;
+  const ends = partsOf(name).map((p) => ('tone' in p ? p.tone : p.hiss)).map((p) => (p.at ?? 0) + p.dur + TAIL);
+  written.set(name, 'writing');
+  try {
+    const desk = new OfflineAudioContext(1, Math.ceil(Math.max(...ends) * rate), rate);
+    perform(name, desk, desk.destination, audio.noiseBuffer());
+    desk.startRendering().then(
+      (b) => written.set(name, b),
+      () => written.delete(name),
+    );
+  } catch {
+    written.delete(name);
+  }
+}
+
+/** An effect is made of its parts the first time, and is a buffer from then on: one thing to play and not ten. */
+function play(name: SfxName): void {
+  const b = written.get(name);
+  if (b === undefined) write(name);
+  if (!(b instanceof AudioBuffer)) {
+    sfxOnTheSpot(name);
+    return;
+  }
+  const src = audio.ctx!.createBufferSource();
+  src.buffer = b;
+  src.connect(audio.sfxBus!);
+  letGo(src);
+  src.start();
+}
+
 // The sound of the very first press is asked for before the browser has let the sound start, so
 // it waits a moment for it.
 const waiting = new Kept<SfxName>(SOUND.keep);
 audio.onStart(() => {
   const name = waiting.take(performance.now());
-  if (name) EFFECTS[name]();
+  if (name && !audio.silent) play(name);
 });
 
 /** Plays an effect. Silent until the first tap has unlocked audio, but for the tap's own. */
@@ -171,5 +227,5 @@ export function sfx(name: SfxName): void {
     waiting.keep(name, performance.now());
     return;
   }
-  if (!audio.silent) EFFECTS[name]();
+  if (!audio.silent) play(name);
 }

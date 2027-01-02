@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEBUG, app } from './app';
+import { BENCH, DEBUG, app } from './app';
 import { audio } from './audio/engine';
 import { HOME_URL } from './config';
 import { parseDare } from './game/share';
@@ -22,7 +22,9 @@ import { TipsScene } from './scenes/TipsScene';
 import { TitleScene } from './scenes/TitleScene';
 import { storage } from './storage';
 import { STR } from './strings';
+import { bench } from './ui/bench';
 import { keepDiary } from './ui/diary';
+import { steadyBuffers } from './views/buffers';
 import { setupFrame } from './ui/frame';
 import { setupInstall } from './ui/install';
 import { setupOverlay } from './ui/overlay';
@@ -81,12 +83,14 @@ const matchUp = (): MatchScene | undefined => (game.scene.isActive('Match') || g
 // A match that is over stays over: it cannot be started again from the menu.
 app.inMatch = () => matchUp()?.playing ?? false;
 
-game.events.once('ready', () =>
+game.events.once('ready', () => {
+  steadyBuffers(game);
+  if (BENCH) void bench(game);
   keepDiary(game, () => {
     const m = matchUp();
     return { text: m ? m.whereabouts : game.scene.getScenes(true).map((s) => s.scene.key).join(' '), playing: m?.playing ?? false };
-  }),
-);
+  });
+});
 
 const sync = (): void => {
   frame.setPauseIcon(app.paused);

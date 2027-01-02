@@ -1,3 +1,4 @@
+import { BENCH } from './app';
 import { type Visit, cleanVisits } from './game/diary';
 import { type Cup, readCup } from './game/cup';
 import { type ScoreEntry, cleanBoard } from './game/leaderboard';
@@ -13,7 +14,11 @@ import { type Album, cleanAlbum } from './game/stickers';
  */
 const PREFIX = 'adorninhos-beach-soccer.';
 
+/** The bench plays by itself, so it neither sees nor touches what belongs to the player. */
+const ours = (key: string): boolean => !BENCH || key === 'bench' || key === 'visits';
+
 function read(key: string): unknown {
+  if (!ours(key)) return undefined;
   try {
     const raw = localStorage.getItem(PREFIX + key);
     return raw === null ? undefined : JSON.parse(raw);
@@ -23,6 +28,7 @@ function read(key: string): unknown {
 }
 
 function write(key: string, value: unknown): void {
+  if (!ours(key)) return;
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch {
@@ -88,6 +94,8 @@ export const storage = {
   },
   savePick: (club: string, mate: string): void => write('pick', { club, mate }),
 
+  bench: (): unknown => read('bench'),
+  saveBench: (v: unknown): void => write('bench', v),
   /** How the last visits went (`src/game/diary.ts`). */
   visits: (): Visit[] => cleanVisits(read('visits')),
   saveVisits: (v: readonly Visit[]): void => write('visits', v),

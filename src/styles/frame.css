@@ -754,3 +754,22 @@ button {
   user-select: text;
   -webkit-user-select: text;
 }
+#report pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+#report button {
+  margin-top: 24px;
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffd23c;
+  color: #120c24;
+  font: inherit;
+  font-weight: 700;
+}
+/* The bench leaves the picture in sight, so that the phone has to show it. */
+#report.bench {
+  background: rgba(18, 12, 36, 0.72);
+}

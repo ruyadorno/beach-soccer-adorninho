@@ -47,8 +47,8 @@ export function ending(v: Visit, current: number): string {
 
 /** The report, the newest visit first. */
 export const report = (all: readonly Visit[], current: number): string =>
-  [...all]
-    .sort((a, b) => b.began - a.began)
+  all
+    .toSorted((a, b) => b.began - a.began)
     .map((v) => {
       const at = new Date(v.began).toISOString().slice(0, 16).replace('T', ' ');
       return [`${at} UTC: ${ending(v, current)}`, `lasted ${clock(v.lasted)}, in sight ${clock(v.seen)}, played ${clock(v.played)}`, `${v.where}, ${v.fps} fps, sound ${v.sound ? 'on' : 'off'}`, `${v.as}, opened by ${v.opened}`, ...(v.trouble ? [v.trouble] : [])].join('\n');

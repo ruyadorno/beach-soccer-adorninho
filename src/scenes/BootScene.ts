@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEBUG } from '../app';
+import { BENCH, DEBUG } from '../app';
 import { LANG } from '../strings';
 import { SCENERY } from '../views/scenery';
 import { loadPeople, loadStand } from '../views/wardrobe';
@@ -43,7 +43,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     // `?debug&scene=Tips` opens on a scene, for a look at it.
     const params = new URLSearchParams(location.search);
-    const asked = DEBUG ? params.get('scene') : null;
+    const asked = BENCH ? 'Match' : DEBUG ? params.get('scene') : null;
     this.scene.start(asked ?? 'Title', DEBUG && params.get('data') ? (JSON.parse(params.get('data')!) as object) : undefined);
   }
 }
