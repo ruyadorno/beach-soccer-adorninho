@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { SAMBA } from '../audio/songs';
-import { GAME_URL, SHOWN_ADDRESS, VIEW } from '../config';
+import { GAME_URL, SHOWN_ADDRESS, VERSION, VIEW } from '../config';
 import { roundOf } from '../game/cup';
 import { kitOf } from '../game/clubs';
 import { Match } from '../game/match';
@@ -90,6 +90,8 @@ export class TitleScene extends Phaser.Scene {
       { intents: ['stick'], text: STR.title.choose },
       { intents: ['pass', 'shoot'], text: STR.title.ok },
     ]);
+    // The version, small in the corner, beside the hints and out of their way.
+    menu.text(VIEW - 3, VIEW - 13, VERSION, INK.dim, 'tiny', 1);
     hud.set({ score: cup?.points ?? 0, period: 1, goals: [0, 0], time: MATCH.seconds });
     freshMenu();
     this.paint();

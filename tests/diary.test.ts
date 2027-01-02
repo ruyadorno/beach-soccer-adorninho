@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { VERSION } from '../src/config';
 import { VISITS, type Visit, cleanVisits, ending, noted, report } from '../src/game/diary';
 
 const visit = (began: number, more: Partial<Visit> = {}): Visit => ({ began, lasted: 251, seen: 250, played: 200, where: 'Match', fps: 60, sound: true, opened: 'navigate', as: 'in a browser', ...more });
+
+describe('the version', () => {
+  it('is semver, and short enough for the corner of the title', () => {
+    expect(VERSION).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect(VERSION.length).toBeLessThanOrEqual(9);
+  });
+});
 
 describe('the diary of the visits', () => {
   it('tells a visit that was cut short from one that was left', () => {
@@ -24,7 +32,8 @@ describe('the diary of the visits', () => {
   });
 
   it('says how long it lasted, newest first', () => {
-    const text = report([visit(1), visit(2, { trouble: 'error: x' })], 2);
+    const text = report([visit(1), visit(2, { trouble: 'error: x', version: 'v1.2.3' })], 2);
+    expect(text).toContain('UTC, v1.2.3: this one');
     expect(text).toContain('lasted 4:11');
     expect(text.indexOf('this one')).toBeLessThan(text.indexOf('CUT SHORT'));
     expect(text).toContain('error: x');

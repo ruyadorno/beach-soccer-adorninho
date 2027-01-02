@@ -2,6 +2,7 @@ name: Build, test and deploy
 
 on:
   push:
+    branches: ['**'] # a tag marks what has been built already
   pull_request:
   workflow_dispatch:
 

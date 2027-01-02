@@ -69,6 +69,16 @@ Safari keeps the memory of every buffer it is sent and uses it again only for on
 
 The game is a web app that can be installed and then plays with no network. The menu under the picture has an INSTALL button where the browser allows it, and says how it is done by hand on an iPhone. It needs an address of its own over https: inside another page the button is not there. `vite.config.ts` writes `dist/sw.js` with the list of everything in the build. The shared links and the page's own address are `GAME_URL` in `src/config.ts` and in `index.html`.
 
+## Versions
+
+The game has a version, the `version` of `package.json`, and the title shows it small in its bottom right corner (`VERSION` in `src/config.ts`). It follows semver as far as a game can, as its sister Adorninho's Escape does:
+
+- **Patch** (1.0.1): a fix, a retouched picture or song, a number tuned.
+- **Minor** (1.1.0): something new to play, see or collect that leaves what players have kept as it is.
+- **Major** (2.0.0): a change that a cup kept in the browser, a board or an album does not survive, or a game that is no longer the same one.
+
+The number changes in the same change that goes to `main`, in `package.json` and `package-lock.json` (`npm version <patch|minor|major> --no-git-tag-version` does both). Once it is live, its commit gets the version as its tag: `git tag -a v1.2.0 -m "v1.2.0: what is new" && git push origin v1.2.0`. The tags begin at v1.0.0, the first one that was live; the title shows the number since v1.1.3.
+
 ## How it is built
 
 Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.

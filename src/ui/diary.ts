@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { app } from '../app';
+import { VERSION } from '../config';
 import { type Visit, noted, report } from '../game/diary';
 import { storage } from '../storage';
 
@@ -12,6 +13,7 @@ export function keepDiary(game: Phaser.Game, where: () => { text: string; playin
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
   const now: Visit = {
     began: Date.now(),
+    version: VERSION,
     lasted: 0,
     seen: 0,
     played: 0,

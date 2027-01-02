@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { audio } from '../audio/engine';
 import { type SfxName, sfx, sfxOnTheSpot } from '../audio/sfx';
+import { VERSION } from '../config';
 import { type Bench, TRIALS, cleanBench, nextTrial, opened, results } from '../game/trials';
 import { storage } from '../storage';
 import { setSteady } from '../views/buffers';
@@ -33,7 +34,7 @@ export async function bench(game: Phaser.Game): Promise<void> {
   sheet.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
   document.body.append(sheet);
   const say = (s: string): void => {
-    text.textContent = `BENCH\n\n${s}\n\n${results(b)}\n\n${navigator.userAgent}`;
+    text.textContent = `BENCH ${VERSION}\n\n${s}\n\n${results(b)}\n\n${navigator.userAgent}`;
   };
   const press = (label: string): Promise<void> =>
     new Promise((done) => {

@@ -6,6 +6,8 @@
 export interface Visit {
   /** When it began, in milliseconds since 1970. */
   began: number;
+  /** The version of the game. The first visits that were kept have none. */
+  version?: string;
   /** Seconds it had lasted at the last note, and how many of them in sight. */
   lasted: number;
   seen: number;
@@ -51,6 +53,6 @@ export const report = (all: readonly Visit[], current: number): string =>
     .toSorted((a, b) => b.began - a.began)
     .map((v) => {
       const at = new Date(v.began).toISOString().slice(0, 16).replace('T', ' ');
-      return [`${at} UTC: ${ending(v, current)}`, `lasted ${clock(v.lasted)}, in sight ${clock(v.seen)}, played ${clock(v.played)}`, `${v.where}, ${v.fps} fps, sound ${v.sound ? 'on' : 'off'}`, `${v.as}, opened by ${v.opened}`, ...(v.trouble ? [v.trouble] : [])].join('\n');
+      return [`${at} UTC, ${v.version ?? 'before v1.1.3'}: ${ending(v, current)}`, `lasted ${clock(v.lasted)}, in sight ${clock(v.seen)}, played ${clock(v.played)}`, `${v.where}, ${v.fps} fps, sound ${v.sound ? 'on' : 'off'}`, `${v.as}, opened by ${v.opened}`, ...(v.trouble ? [v.trouble] : [])].join('\n');
     })
     .join('\n\n');
