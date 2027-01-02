@@ -13,16 +13,17 @@ describe('what is sent to the graphics chip', () => {
 
 describe('the bench', () => {
   it('goes on with the next trial when the phone has closed it', () => {
-    const b = opened({ done: [], now: { trial: 0, seconds: 40, count: 2000 } });
+    const b = opened({ version: 'v1', done: [], now: { trial: 0, seconds: 40, count: 2000 } });
     expect(b.done[0]!.end).toBe('CUT SHORT');
     expect(b.now).toBeUndefined();
     expect(nextTrial(b)).toBe(1);
-    expect(results(b)).toContain('2000 sounds in 40 s');
-    expect(opened({ done: [], now: { trial: 0, seconds: 1, count: 1, left: true } }).done[0]!.end).toBe('left');
+    expect(results(b)).toContain(`2000 ${TRIALS[0].what} in 40 s`);
+    expect(opened({ version: 'v1', done: [], now: { trial: 0, seconds: 1, count: 1, left: true } }).done[0]!.end).toBe('left');
   });
 
   it('ends after the last one, and starts from nothing it can read', () => {
-    expect(nextTrial({ done: TRIALS.map((_, trial) => ({ trial, seconds: 1, count: 1, end: 'fine' as const })) })).toBeUndefined();
-    expect(cleanBench('x')).toEqual({ done: [] });
+    expect(nextTrial({ version: 'v1', done: TRIALS.map((_, trial) => ({ trial, seconds: 1, count: 1, end: 'fine' as const })) })).toBeUndefined();
+    expect(cleanBench('x', 'v1')).toEqual({ version: 'v1', done: [] });
+    expect(cleanBench({ version: 'v0', done: [{}] }, 'v1').done).toEqual([]);
   });
 });

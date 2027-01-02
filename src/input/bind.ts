@@ -4,6 +4,7 @@ import { GAME_KEYS, type Keys } from './keys';
 import { buttonAt as buttonIn } from './reach';
 import type { Thumb } from './thumb';
 import { STICK, TOUCH } from '../tuning';
+import { StickView } from '../ui/stick';
 
 /** The parts of the frame the inputs need. */
 export interface Pad {
@@ -163,15 +164,14 @@ export function bindInputs(thumb: Thumb, intents: Intents, keys: Keys, { root, a
   // the keys that stand for them.
   const byIntent = new Map(buttons.map((b) => [b.dataset.intent as Intent, b]));
   const KEY_FOR: Readonly<Record<Intent, string>> = { pass: 'KeyA', shoot: 'KeyS' };
+  const ball = new StickView(stick);
   const lit = (): void => {
     for (const [intent, b] of byIntent) b.classList.toggle('down', intents.isDown(intent) || keys.isDown(KEY_FOR[intent]));
     const arrows = keys.stick();
     const long = Math.max(1, Math.hypot(arrows.x, arrows.y));
     const held = thumb.id !== undefined;
-    stick.style.setProperty('--jx', String(held ? thumb.x : arrows.x / long));
-    stick.style.setProperty('--jy', String(held ? thumb.y : arrows.y / long));
-    stick.classList.toggle('down', held || arrows.x !== 0 || arrows.y !== 0);
-    stick.classList.toggle('rim', held ? thumb.rim : arrows.sprint);
+    const on = held || arrows.x !== 0 || arrows.y !== 0;
+    ball.push(held ? thumb.x : arrows.x / long, held ? thumb.y : arrows.y / long, on, held ? thumb.rim : arrows.sprint);
   };
   intents.onChange(lit);
   thumb.onChange(lit);

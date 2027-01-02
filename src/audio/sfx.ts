@@ -177,7 +177,7 @@ function perform(name: SfxName, ctx: BaseAudioContext, out: AudioNode, noise: Au
 }
 
 /** Plays an effect out of its parts, a handful of them for each, all made on the spot. */
-export const sfxOnTheSpot = (name: SfxName): void => perform(name, audio.ctx!, audio.sfxBus!, audio.noiseBuffer());
+const sfxOnTheSpot = (name: SfxName): void => perform(name, audio.ctx!, audio.sfxBus!, audio.noiseBuffer());
 
 const written = new Map<SfxName, AudioBuffer | 'writing'>();
 

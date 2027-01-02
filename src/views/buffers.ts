@@ -1,12 +1,6 @@
 import type Phaser from 'phaser';
 import { roomFor } from '../game/room';
 
-let steady = true;
-/** The bench turns it off, to see what it is worth. */
-export const setSteady = (on: boolean): void => {
-  steady = on;
-};
-
 /** Makes Phaser send its corners and shapes in a few sizes (`src/game/room.ts`). */
 export function steadyBuffers(game: Phaser.Game): void {
   const gl = (game.renderer as Partial<Phaser.Renderer.WebGL.WebGLRenderer>).gl;
@@ -22,6 +16,6 @@ export function steadyBuffers(game: Phaser.Game): void {
     return view;
   };
   (gl as { bufferData: typeof send }).bufferData = (type, data, usage) => {
-    send(type, steady && usage !== gl.STATIC_DRAW && ArrayBuffer.isView(data) && data.byteOffset === 0 ? wide(data) : data, usage);
+    send(type, usage !== gl.STATIC_DRAW && ArrayBuffer.isView(data) && data.byteOffset === 0 ? wide(data) : data, usage);
   };
 }

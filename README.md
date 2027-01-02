@@ -63,7 +63,9 @@ Adorninho's teammate and the two rivals each get one of eight ways to play, draw
 
 An iPhone closes a page that asks too much of it, and says nothing. So the sea is drawn by the graphics chip (`src/views/seaShader.ts`) and not painted and sent to it, and the game notes down every two seconds that it is alive (`src/game/diary.ts`). Add `?report` to the address to see how the last visits ended: one that is `CUT SHORT` was closed by the phone. The notes stay on the device.
 
-Safari keeps the memory of every buffer it is sent and uses it again only for one of the same size, so corners and shapes go out in a few sizes (`src/game/room.ts`), and a sound effect is made once and is one buffer from then on (`src/audio/sfx.ts`). `?bench` tells which of them a phone cannot take: it plays thousands of sounds and then draws thousands of pictures, the way the game does it now and the way it did, and goes on by itself when the phone closes it.
+Safari keeps the memory of every buffer it is sent and uses it again only for one of the same size, so corners and shapes go out in a few sizes (`src/game/room.ts`), and a sound effect is made once and is one buffer from then on (`src/audio/sfx.ts`). `?bench` tells what a phone cannot take: it does one thing at a time, many times more than a match does, over a match that plays by itself, and goes on when the phone closes it. Its first version cleared the drawing and the sound effects on the phone that closed the game.
+
+What the fingers touch is moved and never animated: the ball of the joystick is a picture the phone makes once (`src/ui/stick.ts`). With a CSS transition on it, a thumb begins a new animation at every move.
 
 ### On the home screen
 

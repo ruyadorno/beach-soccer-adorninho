@@ -4,6 +4,7 @@ import '../styles/frame.css';
 import logoUrl from '/assets/frame/logo.png?url';
 import { STR } from '../strings';
 import { hud } from './hud';
+import { STICK_PARTS } from './stick';
 import { computeLayout, isSidewaysPhone } from './layout';
 
 /** What is engraved on the two buttons: a ball going to a mate, and a ball going hard at the goal. */
@@ -65,8 +66,7 @@ export function setupFrame(): Frame {
   }
   const stick = $<HTMLElement>('#stick');
   stick.setAttribute('aria-label', STR.buttons.stick);
-  const way = (turn: number): string => `<path transform="rotate(${turn})" d="M-9 -40 L0 -49 L9 -40"/>`;
-  stick.innerHTML = `<span class="ring"></span><span class="well"></span><svg class="ways" viewBox="-60 -60 120 120" aria-hidden="true">${[0, 90, 180, 270].map(way).join('')}</svg><span class="shaft"></span><span class="knob"></span>`;
+  stick.innerHTML = STICK_PARTS;
 
   const sound = $<HTMLButtonElement>('#b-sound');
   const pause = $<HTMLButtonElement>('#b-pause');

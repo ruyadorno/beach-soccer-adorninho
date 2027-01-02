@@ -15,7 +15,7 @@ import { type Album, cleanAlbum } from './game/stickers';
 const PREFIX = 'adorninhos-beach-soccer.';
 
 /** The bench plays by itself, so it neither sees nor touches what belongs to the player. */
-const ours = (key: string): boolean => !BENCH || key === 'bench' || key === 'visits';
+const ours = (key: string): boolean => !BENCH || key.startsWith('bench') || key === 'visits';
 
 function read(key: string): unknown {
   if (!ours(key)) return undefined;
@@ -96,6 +96,8 @@ export const storage = {
 
   bench: (): unknown => read('bench'),
   saveBench: (v: unknown): void => write('bench', v),
+  /** Something as large as a match, only to have it written. */
+  saveLoad: (v: unknown): void => write('bench-load', v),
   /** How the last visits went (`src/game/diary.ts`). */
   visits: (): Visit[] => cleanVisits(read('visits')),
   saveVisits: (v: readonly Visit[]): void => write('visits', v),
