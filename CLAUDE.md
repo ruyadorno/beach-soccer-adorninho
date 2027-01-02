@@ -20,5 +20,5 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - A cup match is written down every second (`Match.saved`) and goes on from there after a reload. What a match must remember goes into `Saved` or `Tally.saved`.
 - The game plays with no network: everything it needs is in the build, and nothing is fetched from elsewhere.
 - Every match has the next of the seven boards (`boardFor`).
-- The title shows the `version` of `package.json` in its bottom right corner (`VERSION` in `src/config.ts`), and so do `?report` and `?bench`. Every change that goes to `main` and that players can notice raises it in the same change, in `package.json` and `package-lock.json`, and is tagged with it once it is live (README, Versions).
+- The title shows the `version` of `package.json` in its bottom right corner (`VERSION` in `src/config.ts`), and so do `?report` and `?bench`. Every change that goes to `main` and that players can notice raises it in the same change, in `package.json` and `package-lock.json` (README, Versions). The repository has no tags.
 - Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.

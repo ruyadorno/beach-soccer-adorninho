@@ -77,7 +77,7 @@ The game has a version, the `version` of `package.json`, and the title shows it 
 - **Minor** (1.1.0): something new to play, see or collect that leaves what players have kept as it is.
 - **Major** (2.0.0): a change that a cup kept in the browser, a board or an album does not survive, or a game that is no longer the same one.
 
-The number changes in the same change that goes to `main`, in `package.json` and `package-lock.json` (`npm version <patch|minor|major> --no-git-tag-version` does both). Once it is live, its commit gets the version as its tag: `git tag -a v1.2.0 -m "v1.2.0: what is new" && git push origin v1.2.0`. The tags begin at v1.0.0, the first one that was live; the title shows the number since v1.1.3.
+The number changes in the same change that goes to `main`, in `package.json` and `package-lock.json` (`npm version <patch|minor|major> --no-git-tag-version` does both). The title shows it since v1.1.3. The ones before it were counted afterwards: v1.0.0 `ddf9837`, v1.0.1 `a8e7e5f`, v1.0.2 `87ab0ca`, v1.1.0 `8137d1c`, v1.1.1 `adebbe2`, v1.1.2 `a171112`.
 
 ## How it is built
 
