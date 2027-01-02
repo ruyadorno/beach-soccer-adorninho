@@ -8,11 +8,11 @@ Two-a-side beach soccer built with Phaser 4, TypeScript and Vite. See README.md 
 - Interface text lives in `src/strings/`, a file for each language with the same keys. A new text goes into all three, and `tests/words.test.ts` measures it.
 - Only a foot moves the ball. In a dribble a toe meets it at every step (`TOE` in `src/game/moves.ts` is the frame), a turn takes it round with the inside of the foot or under the sole, and out of `CARRY.reach` he can only run after it. Never move the ball without a touch, and draw a move for every new kind of touch.
 - Adorninho never appears in the Roosters' kit, in any picture. Pictures that stand for the game use the Vultures.
-- The controls are a joystick and two buttons. One press acts and a second one makes it special; nothing waits to see whether a second press is coming.
+- The controls are a joystick and two buttons. One press acts and a second one makes it special; nothing waits to see whether a second press is coming. Yellow is held for distance, on the second press of a lob too, and a tap is always the short, soft pass: whoever the game plays asks `passPower` how long to hold.
 - The match is drawn from `Tape` (`src/game/replay.ts`), live or not, never from the `Match` itself: whatever the picture needs goes into an `Instant`, or it is missing from the replays.
 - The mark on whoever has the ball (`src/views/holder.ts`) is yellow for Adorninho alone, so that yellow always means the player has it. Nobody without the ball is marked.
 - Everybody but Adorninho plays in one of eight ways (`STYLES` in `src/tuning.ts`), drawn by the scene and given to the `Match`: without `styles` nobody has one, as in the tips and most tests. It changes choices, never stats.
-- Clubs are decoration: they have no strength. A crest uses the colours of the club's shirt and no other, flat (`tools/art/crests.py`).
+- Clubs are decoration: they have no strength. No sticker shows a crest. A crest uses the colours of the club's shirt and no other, flat (`tools/art/crests.py`).
 - The repository is public. The real clubs that inspired these are not named in it.
 - People are painted once, in a kit of flat regions, and dyed when loaded (`src/game/dye.ts`, `tools/art/code_kit.py`). A change to a move means painting everybody again: `export.py people`.
 - A scene gets its people from `wardrobe.ts`, never a file by name, and waits for them. Every scene answers to green (go) and yellow (back) through `readPick`. A press is taken once, so only one thing may read the buttons at a time; check a screen with a finger and not only with keys.

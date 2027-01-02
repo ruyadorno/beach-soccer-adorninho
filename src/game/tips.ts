@@ -63,7 +63,7 @@ const LESSONS: Readonly<Record<Tip, Lesson>> = {
     at: [[190, MID + 14], [340, MID - 6], [262, MID + 6]],
     ball: 0,
     long: 4.6,
-    script: [[1, { a: true }], [1.07, {}], [1.17, { a: true }], [1.24, {}]],
+    script: [[1, { a: true }], [1.07, {}], [1.17, { a: true }], [1.42, {}]],
   },
   volley: {
     seed: 3,

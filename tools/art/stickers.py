@@ -8,7 +8,6 @@ import sys
 from PIL import Image, ImageDraw
 
 import cast
-import crests
 import crowd
 import pitch as A
 import scene as S
@@ -35,6 +34,26 @@ def rays(f, col, x=16, y=15):
         a, b = k * math.pi / 4, k * math.pi / 4 + 0.36
         d.polygon([(x, y), (x + 40 * math.cos(a), y + 40 * math.sin(a)), (x + 40 * math.cos(b), y + 40 * math.sin(b))], fill=col)
     f.alpha_composite(lay)
+
+
+def ladder(f, won):
+    """The draw of the cup, with the way he has come in yellow: no club's crest is on any sticker."""
+    d = ImageDraw.Draw(f)
+    rounds = ([(2, 3), (2, 11), (2, 19), (2, 27)], [(8, 7), (8, 23)], [(14, 15)])
+
+    def lines(col, off, upto):
+        for r in range(2):
+            for i, (x, y) in enumerate(rounds[r]):
+                if upto is not None and (i or r >= upto):
+                    continue
+                nx, ny = rounds[r + 1][i // 2]
+                d.line([(x + off, y + off), (nx + off, y + off), (nx + off, ny + off)], fill=col, width=2)
+        if upto is None or upto == 2:
+            d.line([(14 + off, 15 + off), (18 + off, 15 + off)], fill=col, width=2)
+    lines(INK, 1, None), lines(WHI, 0, None), lines(YEL, 0, won)
+    for r, at in enumerate(rounds[:won + 1]):
+        x, y = at[0]
+        d.rectangle([x - 1, y - 1, x + 2, y + 2], fill=YEL, outline=INK)
 
 
 def things(k):
@@ -96,7 +115,7 @@ def sticker(k):
         rays(f, (255, 255, 255, 80)), him('celebrate', 2, 0, 24)
         d.rectangle([2, 2, 29, 6], fill=INK), d.rectangle([3, 3, 28, 5], fill=(255, 210, 58, 255))
     elif k in ('quarter', 'semi'):
-        rays(f, (255, 255, 255, 50)), f.alpha_composite(crests.crest('vultures', 26), (3, 3)), tiny(f, 27, 24, '8' if k == 'quarter' else '4', YEL)
+        rays(f, (255, 255, 255, 50)), ladder(f, 1 if k == 'quarter' else 2), f.alpha_composite(small_cup().resize((14, 16), Image.BOX), (17, 8))
     elif k == 'final':
         st = crowd.strip(64, 48, 1.0, 1, ('#d8202c', '#26263a'), 'goal')
         f.paste(st.crop((4, 20, 36, 52)), (0, 0)), screens.cup(f, 16, 17)

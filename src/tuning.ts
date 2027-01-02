@@ -129,16 +129,23 @@ export const KICK = {
 } as const;
 
 export const PASS = {
-  speed: 165,
-  shortest: 0.42,
+  /** How far it goes, tapped and held to the end. A tap is for the one nearby, and stops short of anybody further off. */
+  near: 90,
+  far: 320,
+  /** Its speed, tapped and held. */
+  soft: 135,
+  hard: 185,
+  /** How long it is in the air, whatever the distance. */
+  shortest: 0.3,
   longest: 1.15,
-  /** Height it arrives at: hip high, ready for a volley. */
+  /** Height it arrives at, held to the end: hip high, ready for a volley. A tap comes along the sand. */
   arrive: 12,
-  /** A pass held at least this long (a share of a full charge) goes long: higher, and into the space ahead. */
-  long: 0.4,
+  /** A tap lands after this share of the way, and rolls the rest. */
+  lands: 0.8,
+  /** Held for more than the way to him, it goes into the space ahead of him, this far at most. */
   ahead: 58,
-  /** A lob hangs over everybody, and comes down at the height of a head. */
-  lob: { slower: 1.45, shortest: 0.95, longest: 1.4, arrive: 38 },
+  /** A lob hangs over everybody. Held to the end it comes down at the height of a head, and tapped a little lower. */
+  lob: { slower: 1.45, shortest: 0.95, longest: 1.4, low: 28, arrive: 38 },
   stray: 9,
 } as const;
 

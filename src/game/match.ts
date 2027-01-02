@@ -4,6 +4,7 @@ import { Brain } from './brain';
 import { type Act, Man, type Order, type Person, STILL } from './man';
 import { MOVES, TOE } from './moves';
 import { ShootOut, type Spot, aimFor, takeSpot } from './penalty';
+import { passReach, passShare } from './pass';
 import { type Power, Powers, type Shot } from './powers';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
 import type { StyleId, Styles } from './styles';
@@ -135,6 +136,8 @@ export class Match {
   /** The ball he has flicked up for himself, and what he means to do with it. */
   private lifting?: { by: Man; act: Kick; kind: 'volley' | 'bike'; in: number };
   private wasFired = false;
+  /** The second press of a lob came after the pass of the first had gone. */
+  private late = false;
   private early?: { by: Man; act: Kick; until: number };
   private trying = new Map<Man, { act: 'poke' | 'slide'; at: number; done: boolean; dx: number; dy: number }>();
   private phaseT = 0;
@@ -488,6 +491,7 @@ export class Match {
       if (this.lifting?.by === m) m.order = { ...STILL, bend: m.order.bend };
       if (!act || m.held) return;
       if (act.do === 'pass' || act.do === 'shoot') this.wantKick(m, act);
+      else if (act.do === 'ready') this.ready(m);
       else this.wantBall(m, act.do);
     });
   }
@@ -500,7 +504,21 @@ export class Match {
     }
   }
 
+  /** The second press of a lob is down, and the longer it stays down the further it goes: the pass of the first does not go. */
+  private ready(m: Man): void {
+    this.late = this.struck?.by === m && this.t - this.struck.at < 0.35;
+    if (this.swinging?.by === m && this.swinging.act.do === 'pass') {
+      this.swinging = undefined;
+      m.acting = undefined;
+    }
+    if (this.early?.by === m) this.early = undefined;
+  }
+
   private wantKick(m: Man, act: Kick): void {
+    // The pass had gone before the second press came: letting go of that one is nothing.
+    const late = this.late && m === this.hero;
+    if (m === this.hero) this.late = false;
+    if (late && act.special) return;
     if (this.lifting?.by === m) return;
     if (this.swinging?.by === m) {
       // The second press beat his foot to the ball.
@@ -620,17 +638,25 @@ export class Match {
     } else {
       const mate = this.mateOf(m);
       const lob = act.special;
-      const long = !lob && act.power >= PASS.long;
-      const direct = Math.hypot(mate.x - b.x, mate.y - b.y) / PASS.speed;
-      let time = lob ? clamp(direct * PASS.lob.slower, PASS.lob.shortest, PASS.lob.longest) : clamp(direct, PASS.shortest, PASS.longest);
-      if (long) time = Math.min(PASS.longest, time * 1.25);
-      const stray = PASS.stray * Math.max(0.2, 1 + (4 - touch) * 0.25);
-      const x = mate.x + mate.vx * time * 0.85 + m.way * (long ? PASS.ahead : 10) + either(this.rng) * stray;
-      const y = clamp(mate.y + mate.vy * time * 0.7 + act.tilt * 22 + either(this.rng) * stray, PITCH.top, PITCH.bottom - 12);
-      const tx = clamp(x, 16, PITCH.length - 16);
-      b.vx = (tx - b.x) / time;
-      b.vy = (y - b.y) / time;
-      b.vz = ((lob ? PASS.lob.arrive : PASS.arrive) - b.z + 0.5 * BALL.gravity * time * time) / time;
+      const share = passShare(act.power);
+      const reach = passReach(act.power);
+      const pace = lerp(PASS.soft, PASS.hard, share) / (lob ? PASS.lob.slower : 1);
+      const [least, most] = lob ? [PASS.lob.shortest, PASS.lob.longest] : [PASS.shortest, PASS.longest];
+      // Where he will be, and how much further than that it was held for.
+      const soon = clamp(Math.min(reach, Math.hypot(mate.x - b.x, mate.y - b.y)) / pace, least, most);
+      const [hx, hy] = [mate.x + mate.vx * soon * 0.85 - b.x, mate.y + mate.vy * soon * 0.7 - b.y];
+      const far = Math.max(1, Math.hypot(hx, hy));
+      const beyond = clamp(reach - Math.max(far, PASS.near), 0, PASS.ahead);
+      const part = Math.min(1, reach / far);
+      const stray = PASS.stray * Math.max(0.2, 1 + (4 - touch) * 0.25) * part;
+      const tx = clamp(b.x + hx * part + m.way * beyond + either(this.rng) * stray, 16, PITCH.length - 16);
+      const ty = clamp(b.y + hy * part + act.tilt * 22 + either(this.rng) * stray, PITCH.top, PITCH.bottom - 12);
+      // A soft one lands on the way and rolls to him.
+      const way = lob ? 1 : lerp(PASS.lands, 1, share);
+      const time = clamp((Math.hypot(tx - b.x, ty - b.y) * way) / pace, least, most);
+      b.vx = ((tx - b.x) * way) / time;
+      b.vy = ((ty - b.y) * way) / time;
+      b.vz = ((lob ? lerp(PASS.lob.low, PASS.lob.arrive, share) : PASS.arrive * Math.min(1, share * 4)) - b.z + 0.5 * BALL.gravity * time * time) / time;
     }
     this.owner = undefined;
     m.leave = CARRY.after;
@@ -638,7 +664,7 @@ export class Match {
     this.earn(m, act.special && act.do === 'pass' ? 'lob' : kind === 'bike' ? 'bike' : act.special ? 'volley' : kind === 'volley' || kind === 'head' ? 'air' : act.do);
     this.asked = undefined;
     this.tally.kick(m, act.do, this.t);
-    this.tell('kick', act.do === 'shoot' ? act.power : 0.2, b, kind);
+    this.tell('kick', act.do === 'shoot' ? act.power : 0.1 + 0.2 * passShare(act.power), b, kind);
     if (this.charged) this.tell('charged', 1, b, kind, { shot: this.charged.shot, by: m });
   }
 

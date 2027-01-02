@@ -100,7 +100,17 @@ describe('the controls on the pitch', () => {
     expect(acts(twice)).toMatchObject([{ do: 'shoot', tap: true }, { do: 'shoot', special: true }]);
     expect(twice.findIndex((o) => o.act) * DT).toBeLessThan(0.2);
     expect(twice.findIndex((o) => o.act && 'special' in o.act && o.act.special) * DT).toBeLessThan(0.28);
-    expect(acts(go([[0.1, { a: true }], [0.17, {}], [0.26, { a: true }], [0.3, {}]], 1))).toMatchObject([{ do: 'pass' }, { do: 'pass', special: true }]);
+  });
+  it('holds the second press of a lob for distance, and his foot waits from the moment it goes down', () => {
+    const lob = (held: number): Array<Order['act']> => acts(go([[0.1, { a: true }], [0.17, {}], [0.26, { a: true }], [0.26 + held, {}]], 2));
+    const power = (held: number): number => {
+      const a = lob(held).at(-1);
+      return a?.do === 'pass' ? a.power : -1;
+    };
+    expect(lob(0.06)).toMatchObject([{ do: 'pass', tap: true }, { do: 'ready' }, { do: 'pass', special: true }]);
+    expect(power(0.06)).toBeLessThan(0.2);
+    expect(power(0.4)).toBeGreaterThan(0.6);
+    expect(power(1.5)).toBe(1);
   });
   it('takes two slow presses, or a yellow and a green, for two kicks', () => {
     for (const second of [[0.6, { s: true }], [0.26, { a: true }]] as Array<[number, Partial<Stick>]>) {

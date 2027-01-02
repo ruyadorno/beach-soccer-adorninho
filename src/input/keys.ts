@@ -26,8 +26,8 @@ export interface Stick {
 
 /**
  * The controls on the pitch: he goes where the stick points and stands when it is let go. A and S
- * act on one press, and held longer they kick harder. Pressed twice they are the special kicks: a
- * lob, and a bicycle or a volley. Shift sprints, and so do the rim of the joystick and an arrow
+ * act on one press, and held longer they kick harder and further. Pressed twice they are the special
+ * kicks: a lob, which the second press can hold too, and a bicycle or a volley. Shift sprints, and so do the rim of the joystick and an arrow
  * pressed twice and held.
  *
  * Nothing waits to see whether a second press is coming. A tap winds up at once, and the match
@@ -39,6 +39,8 @@ export class DirectControl {
   private was: Stick = { x: 0, y: 0, a: false, s: false, sprint: false };
   private since = 0;
   private holding?: 'a' | 's';
+  /** What is held is the second press of two. */
+  private second = false;
   /** The last tap that was a kick, waiting for its second. */
   private tapped = { key: '', at: -9 };
   private flick = { way: '', at: -9, on: false };
@@ -47,6 +49,13 @@ export class DirectControl {
     this.charge = undefined;
     this.holding = undefined;
     this.tapped.at = -9;
+  }
+
+  private hold(key: 'a' | 's', second: boolean): void {
+    this.holding = key;
+    this.second = second;
+    this.since = this.now;
+    this.charge = { act: key === 'a' ? 'pass' : 'shoot', power: 0 };
   }
 
   step(dt: number, stick: Stick, scene: Scene): Order {
@@ -58,19 +67,21 @@ export class DirectControl {
       const kick = key === 'a' ? 'pass' : 'shoot';
       if (this.tapped.key === key && this.now - this.tapped.at < GESTURE.double) {
         this.tapped.at = -9;
-        act = { do: kick, power: KICK.special, tilt, special: true };
+        if (key === 'a') {
+          // A lob is held for distance, like a pass. Until it is let go his foot waits.
+          this.hold(key, true);
+          act = { do: 'ready' };
+        } else act = { do: kick, power: KICK.special, tilt, special: true };
       } else if (scene.attacking) {
-        this.holding = key;
-        this.since = this.now;
-        this.charge = { act: kick, power: 0 };
+        this.hold(key, false);
       } else act = { do: key === 'a' ? 'slide' : 'poke' };
     }
     if (this.holding && this.charge) {
       const held = this.now - this.since;
       this.charge.power = Math.min(1, held / KICK.charge);
       if (!stick[this.holding] || this.charge.power >= 1) {
-        const tap = held < GESTURE.tap;
-        act = { do: this.charge.act, power: this.charge.power, tilt, tap };
+        const tap = held < GESTURE.tap && !this.second;
+        act = { do: this.charge.act, power: this.charge.power, tilt, ...(this.second ? { special: true } : { tap }) };
         const key = this.holding;
         this.reset();
         if (tap) this.tapped = { key, at: this.since };

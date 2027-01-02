@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Order, STILL } from '../src/game/man';
 import { Match, type MatchEvent } from '../src/game/match';
+import { passPower, passReach } from '../src/game/pass';
 import { ADORNINHO, BIA, BOARDS, JAMANTA, TRANCA, boardFor } from '../src/game/squads';
 import { CARRY, MATCH, PITCH } from '../src/tuning';
 
@@ -186,6 +187,51 @@ describe('kicking', () => {
       });
     }
     expect(got.toString(2).replaceAll('0', '').length).toBeGreaterThanOrEqual(8);
+  });
+
+  /** How far the ball gets with his teammate a long way off, and how fast it leaves the foot. */
+  const pass = (power: number, special = false): { far: number; fast: number } => {
+    const m = alone(4);
+    const from = m.ball.x;
+    let fast = 0;
+    until(m, 2.2, (t) => (t < 0.01 ? { ...STILL, act: { do: 'pass', power, tilt: 0, special } } : STILL), () => {
+      m.men[2].x = 20;
+      m.men[3].x = 40;
+      Object.assign(m.men[1], { x: PITCH.length - 20, y: PITCH.mid, leave: 1 });
+      if (!m.owner) fast = Math.max(fast, Math.abs(m.ball.vx));
+    });
+    return { far: m.ball.x - from, fast };
+  };
+  it('passes short and soft on a tap, and further the longer it was held, along the sand and over everybody', () => {
+    for (const special of [false, true]) {
+      const [tap, some, most] = [pass(0.1, special), pass(0.45, special), pass(0.8, special)];
+      expect(tap.far).toBeGreaterThan(50);
+      expect(tap.far).toBeLessThan(135);
+      expect(some.far).toBeGreaterThan(tap.far + 35);
+      expect(most.far).toBeGreaterThan(some.far + 20);
+      expect(tap.fast).toBeLessThan(some.fast);
+    }
+    expect(passReach(passPower(200))).toBeCloseTo(200);
+  });
+  it('keeps the ball at his feet while the second press of a lob is held, and lobs when it is let go', () => {
+    const play = (second: number): Array<string | undefined> => {
+      const m = alone(5);
+      const heard = until(m, 1.5, (t) => {
+        const at = (s: number): boolean => t >= s && t < s + DT - 1e-6;
+        if (t < 0.01) return { ...STILL, act: { do: 'pass', power: 0.1, tilt: 0, tap: true } };
+        if (at(second)) return { ...STILL, act: { do: 'ready' } };
+        return { ...STILL, act: at(second + 0.4) ? { do: 'pass', power: 0.7, tilt: 0, special: true } : undefined };
+      }, () => {
+        m.men[2].x = 20;
+        m.men[3].x = 40;
+        if (m.t && second < 0.2 && heardNone(m)) expect(m.owner).toBe(m.hero);
+      });
+      return heard.filter((e) => e.what === 'kick').map((e) => e.kind);
+    };
+    const heardNone = (m: Match): boolean => m.struck === undefined;
+    expect(play(0.08)).toEqual(['flick']);
+    // Too late: the pass has gone, and letting go of the second press is nothing.
+    expect(play(0.24)).toEqual(['flick']);
   });
 
   it('bends the ball with the lanes for a moment after', () => {

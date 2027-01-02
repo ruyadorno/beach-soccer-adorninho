@@ -21,9 +21,9 @@ npm run build      # a static page in dist/
 | | With the ball | Without it |
 | --- | --- | --- |
 | Blue joystick | Run any way; to the rim to sprint | the same |
-| Yellow | Pass; hold it for a long one | Slide tackle |
+| Yellow | A short, soft pass; the longer it is held, the farther it goes | Slide tackle |
 | Green | Shoot; hold it for power | Poke |
-| Yellow twice | Lob over everybody | |
+| Yellow twice | Lob over everybody; hold the second press to send it farther | |
 | Green twice | Bicycle kick, or a volley when running at the goal | |
 
 On a keyboard the arrows run in eight directions (twice, or with Shift, to sprint), **A** is yellow and **S** is green. A gamepad does the same with its stick, its bottom and right buttons, and a shoulder button to sprint. `P` or `Esc` pauses. The joystick aims a kick, and bends the ball for a moment after it. Standing still shields the ball.
@@ -86,7 +86,7 @@ The number changes in the same change that goes to `main`, in `package.json` and
 Phaser 4, TypeScript and Vite, like the Escape game, whose console, sound engine and build this takes.
 
 - `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the ball and the sand, `brain.ts` how everybody but Adorninho decides, `powers.ts` what turns up on the sand, `replay.ts` the tape the picture is drawn from and the goals seen again. The same seed and the same orders always play the same match.
-  `cup.ts` is the draw and the other matches, `penalty.ts` the spot, `tally.ts` and `stickers.ts` what earns a sticker, `tips.ts` the scripted lessons, `share.ts` the texts and the dare link.
+  `cup.ts` is the draw and the other matches, `penalty.ts` the spot, `pass.ts` how far a pass goes for how long it was held, `tally.ts` and `stickers.ts` what earns a sticker, `tips.ts` the scripted lessons, `share.ts` the texts and the dare link.
 - `src/tuning.ts`: every speed, distance and timing.
 - `src/input/`: the joystick (`thumb.ts`), the two buttons (`intents.ts`), and one controller that a thumb, a keyboard and a gamepad all go through (`keys.ts`, `controls.ts`).
 - `src/scenes/` and `src/views/`: the pictures, a scene for each screen. `wardrobe.ts` loads only the people a screen needs and dyes their kit in the club's colours (`src/game/dye.ts`). `src/ui/`: the console. `src/audio/`: sound and music, made on the spot.

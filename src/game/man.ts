@@ -34,6 +34,8 @@ export interface Order {
 export type Act =
   /** `tap`: short enough for a second press to turn it into the special kick, which is a lob, or a bicycle or a volley. */
   | { do: 'pass' | 'shoot'; power: number; tilt: number; tap?: boolean; special?: boolean }
+  /** The second press of a lob went down: the foot of the first waits until it is let go, which is another order. */
+  | { do: 'ready' }
   | { do: 'poke' }
   | { do: 'slide' };
 

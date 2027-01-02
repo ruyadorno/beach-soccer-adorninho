@@ -1,7 +1,8 @@
-import { GOAL, KICK, PITCH, RIVALS, STYLES, type Style } from '../tuning';
+import { GOAL, KICK, PASS, PITCH, RIVALS, STYLES, type Style } from '../tuning';
 import { landing, speedOf } from './ball';
 import type { Act, Man, Order } from './man';
 import type { Match } from './match';
+import { passPower } from './pass';
 import { clamp, either, lerp } from './rng';
 
 /** With a special ball in his boot anybody has a go from here. */
@@ -101,19 +102,27 @@ export class Brain {
     const from = Math.max(style.from, me.loaded ? PLAIN_LOADED : 0);
     const ripe = me.face === me.way && this.held > 0.25;
 
-    if (me.side === 0 && asked === 'pass') this.act = { do: 'pass', power: Math.abs(mate.x - me.x) > 150 ? 0.5 : 0.1, tilt: 0 };
+    if (me.side === 0 && asked === 'pass') this.act = { do: 'pass', power: this.passTo(mate, Math.abs(mate.x - me.x) > 150), tilt: 0 };
     else if (ripe && (asked === 'shoot' || (away < from && m.rng() < lerp(0.6, 0.16, away / from) * style.eager))) {
       const power = clamp(0.35 + away / 360 + style.hard + either(m.rng) * 0.2, 0.2, 0.95);
       const gap = this.openCorner();
       this.act = { do: 'shoot', power, tilt: gap, special: this.likely(style.trick) };
     } else if (ripe && (nearest < 34 || style.free > 0) && this.isOpen(mate) && m.rng() < (nearest < 34 ? style.pass : style.free)) {
-      this.act = { do: 'pass', power: m.rng() < 0.3 ? 0.5 : 0.1, tilt: 0, special: this.likely(style.lob) };
+      this.act = { do: 'pass', power: this.passTo(mate, m.rng() < 0.3), tilt: 0, special: this.likely(style.lob) };
     }
     // Round whoever stands in the way, and in toward the goal as it gets near.
     let y = lerp(PITCH.mid, PITCH.mid + this.lane * style.weave, clamp((away - 60) / 160, 0, 1));
     const block = ahead[0];
     if (block) y = me.y + (block.y > me.y || (block.y === me.y && this.lane > 0) ? -36 : 36);
     this.to(me.x + me.way * 60, y, !block && nearest > 60 && away > 200 && m.rng() < 0.5);
+  }
+
+  /** How long to hold a pass for it to get to him, or into the space ahead of him. */
+  private passTo(mate: Man, long: boolean): number {
+    const [dx, dy] = [mate.x - this.me.x, mate.y - this.me.y];
+    const far = Math.max(1, Math.hypot(dx, dy));
+    // He will not be where he is now when it comes down.
+    return passPower(far + Math.max(0, (mate.vx * dx + mate.vy * dy) / far) * 0.7 + (long ? PASS.ahead : 10));
   }
 
   /** A throw of the dice only for whoever might do it, so that the others play as they always have. */
